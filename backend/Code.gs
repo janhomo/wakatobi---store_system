@@ -197,7 +197,7 @@ var BUTUH_NAMA = ['addUnit', 'editUnit', 'editJenis', 'nonaktifUnit', 'aktifkanU
   'addTempat', 'editTempat', 'nonaktifTempat', 'aktifTempat', 'setTempat', 'fotoSet', 'fotoHapus', 'panduanSimpan',
   'addMaterial', 'editMaterial', 'statusMaterial', 'imporUnit', 'imporRak', 'buatRak', 'saranTolak',
   'skemaAddKolom', 'skemaEditKolom', 'skemaHapusKolom', 'hapusUnit', 'hapusJenis',
-  'pindahSampah', 'pulihkanSampah', 'hapusSampahPermanen', 'simpanCatatanHarian'];
+  'pindahSampah', 'pulihkanSampah', 'hapusSampahPermanen', 'simpanCatatanHarian', 'logBersihkan'];
 function route_(req) {
   if (BUTUH_NAMA.indexOf(req.action) >= 0 && !clean_(req.oleh)) return { ok: false, error: 'Pilih nama Anda dulu.' };
   if (BUTUH_NAMA.indexOf(req.action) >= 0 && !PENGEDIT.some(function (n) { return same_(n, req.oleh); })) return { ok: false, error: 'Hanya Abidin, Vikar, dan La Ode Riyan Syaputra yang boleh mengubah data.' };
@@ -214,6 +214,7 @@ function route_(req) {
     case 'riwayat': return { ok: true, riwayat: riwayat_([clean_(req.kode)]) };
     case 'riwayatJenis': return { ok: true, riwayat: riwayat_(kodeJenis_(clean_(req.id))) };
     case 'logList': return { ok: true, log: logList_() };
+    case 'logBersihkan': return logBersihkan_();
     case 'logListBulan': return { ok: true, log: logListBulan_(clean_(req.bulan)) };
     case 'stokLogBulan': return { ok: true, log: stokLogBulan_(clean_(req.id), clean_(req.bulan)) };
     case 'matBulanList': return { ok: true, bulan: matBulanList_(clean_(req.id)) };
@@ -636,6 +637,17 @@ function logList_() {
   return filled_('Log Perubahan').slice(-300).reverse().map(function (r) {
     return { t: ts_(r[0]), k: str_(r[1]), a: str_(r[2]), d: str_(r[3]), o: str_(r[4]) };
   });
+}
+
+// Bersihkan Log Perubahan: semua baris data dihapus permanen (tanpa cadangan). Baris judul tetap.
+// Hanya sheet Log Perubahan yang berubah. Unit, kondisi, lokasi, dan data lain tidak disentuh.
+function logBersihkan_() {
+  var sh = sheet_('Log Perubahan'), last = sh.getLastRow();
+  if (last < 2) return { ok: true, jumlah: 0 };
+  // Sheets menolak menghapus semua baris yang tidak dibekukan, jadi sisakan 1 baris kosong di bawah.
+  if (sh.getMaxRows() <= last) sh.insertRowAfter(last);
+  sh.deleteRows(2, last - 1);
+  return { ok: true, jumlah: last - 1 };
 }
 
 /* ---------- pengambilan, maintenance, pekerja (sama seperti v2) ---------- */
