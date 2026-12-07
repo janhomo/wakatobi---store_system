@@ -278,6 +278,8 @@ function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
 function stamp_() { return Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ss"); }
 function ds_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : (v === null || v === undefined ? '' : String(v)); }
 function ts_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, "yyyy-MM-dd'T'HH:mm:ss") : (v === null || v === undefined ? '' : String(v)); }
+// Tanggal (yyyy-MM-dd) dari kolom Waktu yang berisi teks dengan jam, mis. "2026-09-09 12:00:00" atau "2026-09-09T12:00:00".
+function tgl_(v) { return ts_(v).slice(0, 10); }
 function str_(v) { return v === null || v === undefined ? '' : String(v); }
 function clean_(s) { return str_(s).replace(/\s+/g, ' ').trim(); }
 function same_(a, b) { return clean_(a).toLowerCase() === clean_(b).toLowerCase(); }
@@ -521,12 +523,12 @@ function ledgerBulan_(matId, bulan) {
     // Bulan sebelumnya sudah ditutup: pakai Stok Akhir yang terkunci, tidak perlu baca riwayat lama (yang mungkin sudah dihapus ke Sampah).
     stok = Number(tutupSebelum.row[2]) || 0;
   } else {
-    var before = all.filter(function (r) { return ds_(r[1]) < first; }).sort(function (a, b) { return ts_(a[1]) < ts_(b[1]) ? -1 : 1; });
+    var before = all.filter(function (r) { return tgl_(r[1]) < first; }).sort(function (a, b) { return ts_(a[1]) < ts_(b[1]) ? -1 : 1; });
     stok = before.length ? (Number(before[before.length - 1][5]) || 0) : 0;
   }
   var byDay = {};
   all.forEach(function (r) {
-    var t = ds_(r[1]);
+    var t = tgl_(r[1]);
     if (t < first || t > last) return;
     if (!byDay[t]) byDay[t] = [];
     byDay[t].push(r);
