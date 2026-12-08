@@ -107,7 +107,7 @@ function openStok(id, tipe) {
   if (S.ov.includes('stok')) return;
   const m = allMaterial().find(x => x.id === id); if (!m) return;
   if (m.off) { toast('Material ini nonaktif.'); return; }
-  S.stokEd = { mat: id, tipe: tipe || 'Keluar', jumlah: '1', cat: '', nama: lsGet('qrg.stokNama', '') || S.me || '', pr: lsGet('qrg.stokPr', ''), project: lsGet('qrg.stokProject', ''), resort: lsGet('qrg.stokResort', '') };
+  S.stokEd = { mat: id, tipe: tipe || 'Keluar', jumlah: '1', cat: '', peminjam: lsGet('qrg.stokPeminjam', '') };
   $('#stokSheet').hidden = false; pushOv('stok'); renderStok();
 }
 const stokNum = () => { const v = Number(String(S.stokEd.jumlah).replace(',', '.')); return isFinite(v) ? v : NaN; };
@@ -130,7 +130,7 @@ function stokBtnText(m) {
 function stokPreview() {
   const f = S.stokEd, m = stokMat(); if (!f || !m || !$('#stokAfter')) return;
   const a = stokAfter(m), j = stokNum();
-  const bad = !(j >= 0) || (f.tipe !== 'Koreksi' && !(j > 0)) || (STOK_KURANG.includes(f.tipe) && a < 0) || !f.nama;
+  const bad = !(j >= 0) || (f.tipe !== 'Koreksi' && !(j > 0)) || (STOK_KURANG.includes(f.tipe) && a < 0) || (f.tipe === 'Pinjam' && !clean(f.peminjam));
   $('#stokAfter').innerHTML = 'Sisa stok setelah ini: <b class="' + (a < 0 ? 'neg' : isLow({ ...m, q: a }) ? 'lowt' : '') + '">' + (isFinite(a) ? esc(fmtQty(a)) : '—') + ' ' + esc(m.s) + '</b>' +
     (STOK_KURANG.includes(f.tipe) && a < 0 ? '<br><small class="neg">Stok tidak cukup. Sekarang ' + esc(fmtQty(m.q)) + ' ' + esc(m.s) + '.</small>' : '');
   const b = $('#stokGo'); b.textContent = stokBtnText(m); b.disabled = bad;
@@ -140,7 +140,6 @@ function renderStok() {
   const m = stokMat(); if (!m) { closeTop(); return; }
   const segLabel = { Keluar: 'Keluar', Masuk: 'Masuk', Pinjam: 'Dipinjam', Kembali: 'Dikembalikan', Koreksi: 'Koreksi' };
   const seg = ['Keluar', 'Masuk', 'Pinjam', 'Kembali', 'Koreksi'].map(t => '<button role="tab" data-action="stoktipe" data-t="' + t + '" aria-selected="' + (f.tipe === t) + '">' + esc(segLabel[t]) + '</button>').join('');
-  const siapaQ = { Keluar: 'Siapa yang mengambil?', Masuk: 'Siapa yang menerima?', Pinjam: 'Siapa yang meminjam (boleh nama resort/orangnya)?', Kembali: 'Siapa yang mengembalikan (boleh nama resort/orangnya)?', Koreksi: 'Siapa yang menghitung?' }[f.tipe];
   $('#stokSheet').innerHTML = '<button class="dbg" data-action="stokclose" aria-label="Tutup"></button><section class="fsheet" role="dialog" aria-label="Ubah stok"><div class="grab"></div>' +
     '<div class="sh-row"><div class="sh-t">' + esc(m.n) + '</div><button class="x" data-action="stokclose" aria-label="Tutup">' + ic('x', 22) + '</button></div><p class="muted" style="margin:-6px 0 0;font-size:14px"><span class="code">' + esc(m.id) + '</span> · stok sekarang <b>' + esc(fmtQty(m.q)) + ' ' + esc(m.s) + '</b>' + (m.b ? ' · ' + esc(m.b) : '') + '</p>' +
     (m.pj > 0 ? '<p class="note warn" style="margin:4px 0 0">Dipinjam, belum dikembalikan: <b>' + esc(fmtQty(m.pj)) + ' ' + esc(m.s) + '</b></p>' : '') +
@@ -148,13 +147,7 @@ function renderStok() {
     '<div><label class="lbl" for="stokJ">' + (f.tipe === 'Koreksi' ? 'Stok yang benar (hasil hitung)' : 'Jumlah (' + esc(m.s) + ')') + '</label><div class="stepper"><button class="rnd big" data-action="stokstep" data-d="-1" aria-label="Kurangi satu">−</button>' +
     '<input id="stokJ" class="field" type="text" inputmode="decimal" value="' + esc(f.jumlah) + '" autocomplete="off" aria-label="Jumlah"><button class="rnd big" data-action="stokstep" data-d="1" aria-label="Tambah satu">+</button></div></div>' +
     (f.tipe === 'Koreksi' ? '' : '<div class="fchips qchips">' + [1, 5, 10, 25, 50].map(n => '<button class="fchip" data-action="stokq" data-n="' + n + '">' + n + '</button>').join('') + '</div>') +
-    '<div><label class="lbl">' + esc(siapaQ) + '</label><button type="button" class="namebar' + (f.nama ? '' : ' need') + '" data-action="stoknama"><span class="g">' + (f.nama ? esc(f.nama) : 'Pilih atau ketik nama') + '</span>' + ic('chev', 18) + '</button></div>' +
-    '<div><label class="lbl">Project atau Resort (boleh kosong)</label><div class="utabs" role="tablist" style="margin-bottom:8px">' +
-      ['project', 'resort'].map(k => '<button role="tab" data-action="stokpr" data-k="' + k + '" aria-selected="' + (f.pr === k) + '">' + (k === 'project' ? 'Project' : 'Resort') + '</button>').join('') +
-      '</div>' +
-      (f.pr === 'project' ? '<select id="stokProject" class="field" aria-label="Pilih Project"><option value="">Pilih Project</option>' + deptList().map(d => '<option' + (norm(d) === norm(f.project) ? ' selected' : '') + '>' + esc(d) + '</option>').join('') + '</select>' : '') +
-      (f.pr === 'resort' ? '<input id="stokResort" class="field" type="text" value="' + esc(f.resort) + '" autocomplete="off" placeholder="Tulis nama Resort">' : '') +
-    '</div>' +
+    (f.tipe === 'Pinjam' ? '<div><label class="lbl" for="stokPeminjam">Nama peminjam (wajib)</label><input id="stokPeminjam" class="field' + (clean(f.peminjam) ? '' : ' need') + '" type="text" value="' + esc(f.peminjam) + '" autocomplete="off" placeholder="Tulis nama yang meminjam dari Resort"></div>' : '') +
     '<div><label class="lbl" for="stokC">Catatan (boleh kosong)</label><input id="stokC" class="field" type="text" value="' + esc(f.cat) + '" autocomplete="off" placeholder="contoh: untuk lantai 2"></div>' +
     '<p class="after" id="stokAfter"></p>' +
     '<button class="btn" id="stokGo" data-action="stokgo">…</button>' +
@@ -164,12 +157,14 @@ function renderStok() {
 function stokSubmit() {
   const f = S.stokEd, m = stokMat(); if (!f || !m) return;
   const j = stokNum(), a = stokAfter(m);
-  if (!f.nama) { toast('Pilih nama pekerja dulu.'); return; }
+  const peminjam = clean(f.peminjam);
+  if (f.tipe === 'Pinjam' && !peminjam) { toast('Tulis nama peminjam dulu.'); return; }
   if (!(j >= 0) || (f.tipe !== 'Koreksi' && !(j > 0))) { toast('Isi jumlah dengan angka.'); return; }
   if (STOK_KURANG.includes(f.tipe) && a < 0) { toast('Stok tidak cukup.'); return; }
-  lsSet('qrg.stokNama', f.nama); lsSet('qrg.stokPr', f.pr || ''); lsSet('qrg.stokProject', f.project || ''); lsSet('qrg.stokResort', f.resort || '');
-  const project = f.pr === 'project' ? clean(f.project) : '', resort = f.pr === 'resort' ? clean(f.resort) : '';
-  enqueue('stok', { id: uid(), mat: m.id, tipe: f.tipe, jumlah: j, nama: f.nama, cat: clean(f.cat), project: project, resort: resort, waktu: nowIso() });
+  if (f.tipe === 'Pinjam') lsSet('qrg.stokPeminjam', peminjam);
+  // Hanya pinjaman Resort yang punya nama. Catatan lain tidak butuh nama: kolom Oleh diisi pengedit yang sedang login.
+  const nama = f.tipe === 'Pinjam' ? peminjam : (S.me && isEditor(S.me) ? S.me : 'Gudang'), resort = f.tipe === 'Pinjam' ? peminjam : '';
+  enqueue('stok', { id: uid(), mat: m.id, tipe: f.tipe, jumlah: j, nama, cat: clean(f.cat), project: '', resort, waktu: nowIso() });
   const txt = f.tipe === 'Keluar' ? 'Dikurangi ' + fmtQty(j) + ' ' + m.s : f.tipe === 'Masuk' ? 'Ditambah ' + fmtQty(j) + ' ' + m.s :
     f.tipe === 'Pinjam' ? 'Dicatat dipinjam ' + fmtQty(j) + ' ' + m.s : f.tipe === 'Kembali' ? 'Dicatat dikembalikan ' + fmtQty(j) + ' ' + m.s : 'Stok disetel ' + fmtQty(j) + ' ' + m.s;
   closeTop(); toast(txt + '. Sisa ' + fmtQty(a) + '.'); refresh();

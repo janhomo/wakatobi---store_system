@@ -376,8 +376,7 @@ document.addEventListener('input', e => {
   else if (id === 'aq') { if (S.form) { S.form.q = e.target.value; renderTambahTempat(); } }
   else if (id === 'stokJ') { if (S.stokEd) { S.stokEd.jumlah = e.target.value; stokPreview(); } }
   else if (id === 'stokC') { if (S.stokEd) S.stokEd.cat = e.target.value; }
-  else if (id === 'stokProject') { if (S.stokEd) S.stokEd.project = e.target.value; }
-  else if (id === 'stokResort') { if (S.stokEd) S.stokEd.resort = e.target.value; }
+  else if (id === 'stokPeminjam') { if (S.stokEd) { S.stokEd.peminjam = e.target.value; e.target.classList.toggle('need', !clean(e.target.value)); stokPreview(); } }
   else if (id === 'rwProj') { S.rwPrintProj = e.target.value; lsSet('qrg.rwproj', e.target.value); }
   else if (id === 'cropZoom') { if (S.fotoEd) { S.fotoEd.zoom = Number(e.target.value); drawCrop(); } }
   else if (id === 'tq') { S.form.q = e.target.value; const q = norm(e.target.value); $('#tlist').innerHTML = tambahList(S.jenis.filter(j => !q || norm([j.n, j.b, j.m].join(' ')).includes(q)).sort((a, b) => byName(a.n, b.n) || byName(a.b, b.b))); }
