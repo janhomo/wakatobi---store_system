@@ -716,10 +716,16 @@ function callSampah(action, payload, doneText, after) {
 }
 function sampahPulihkan(id) { callSampah('pulihkanSampah', { id }, j => 'Dipulihkan: ' + (j.jumlah || 0) + ' catatan.', () => loadSampah()); }
 function sampahHapusMulai(id, label) {
-  if (S.sampahUndo) clearSampahUndo(true); // selesaikan dulu penghapusan sebelumnya yang masih menunggu
   if (S.sampah.list) S.sampah.list = S.sampah.list.filter(r => r.id !== id); // sembunyikan selama jendela undo
+  undoMulai({ label, commit: () => callSampah('hapusSampahPermanen', { id }, 'Dihapus permanen.', () => loadSampah()), batal: () => { toast('Dibatalkan.'); loadSampah(); } });
   renderLive();
-  S.sampahUndo = { id, label, remain: 10 };
+}
+// Jendela URUNGKAN 10 detik untuk hapus permanen (Sampah, tempat nonaktif). Data baru dikirim setelah 10 detik.
+// mark: nama kunci di S untuk menandai item yang sedang menunggu (disembunyikan dari daftar).
+function undoMulai(o, mark) {
+  if (S.sampahUndo) clearSampahUndo(true); // selesaikan dulu penghapusan sebelumnya yang masih menunggu
+  S.sampahUndo = { ...o, mark, remain: 10 };
+  if (mark) S[mark] = o;
   renderUtoast();
   S.sampahUndo.tick = setInterval(() => {
     if (!S.sampahUndo) return;
@@ -739,14 +745,16 @@ function renderUtoast() {
 function clearSampahUndo(commit) {
   const u = S.sampahUndo; if (!u) return;
   clearInterval(u.tick); S.sampahUndo = null;
+  if (u.mark) S[u.mark] = null;
   const el = $('#utoast'); if (el) el.hidden = true;
-  if (commit) callSampah('hapusSampahPermanen', { id: u.id }, 'Dihapus permanen.', () => loadSampah());
+  if (commit) u.commit();
 }
 function sampahUndo() {
-  if (!S.sampahUndo) return;
-  clearInterval(S.sampahUndo.tick); S.sampahUndo = null;
+  const u = S.sampahUndo; if (!u) return;
+  clearInterval(u.tick); S.sampahUndo = null;
+  if (u.mark) S[u.mark] = null;
   const el = $('#utoast'); if (el) el.hidden = true;
-  toast('Dibatalkan.'); loadSampah();
+  u.batal();
 }
 
 

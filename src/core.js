@@ -80,7 +80,7 @@ const S = {
   rwDate: null, rwArsip: false, rwOpenM: {}, rwSel: {}, rw: { list: null, error: false }, riw: { key: null, list: null, error: false }, logs: { list: null, error: false },
   mrId: null, mrBulan: null, mrMonths: null, mrLog: null, mrMode: 'edit', mrLedger: null, mrRekap: null,
   rwPrintProj: lsGet('qrg.rwproj', ''),
-  sampah: { list: null, error: false }, sampahUndo: null,
+  sampah: { list: null, error: false }, sampahUndo: null, tempatUndo: null,
   scan: null, picker: null, justAdded: null, focus: null
 };
 let J = {}, U = {}, JU = {}, T = {}, M = {};
@@ -94,7 +94,7 @@ function statusOf(label) {
 }
 function buildMaps() {
   J = {}; U = {}; JU = {}; T = {}; M = {};
-  S.tempat.forEach(t => { T[t.id] = t; });
+  S.tempat.forEach(t => { if (!T[t.id] || T[t.id].off) T[t.id] = t; }); // ID kembar di sheet: pakai yang aktif
   S.material.forEach(m => { M[m.id] = m; });
   S.jenis.forEach(j => { J[j.id] = j; JU[j.id] = []; });
   S.units.forEach(u => { U[u.k] = u; if (JU[u.j]) JU[u.j].push(u); });
@@ -146,7 +146,12 @@ const placeOf = u => (u && isLok(u.loc) ? T[u.loc] : null);
 const hasPlace = u => !!placeOf(u);
 const placeName = u => { const t = placeOf(u); return t ? t.n : ''; };
 const placeText = u => { const t = placeOf(u); return t ? t.n + (t.l ? ' · ' + t.l : '') : 'Belum punya tempat'; };
-const activePlaces = () => S.tempat.filter(t => !t.off).sort((a, b) => byName(a.n, b.n));
+const JENIS_TEMPAT = ['Rak', 'Toolbox', 'Lainnya'];
+const jenisT = t => t.ind ? '' : (JENIS_TEMPAT.includes(t.jn) ? t.jn : 'Rak');
+const isToolbox = t => !!t && jenisT(t) === 'Toolbox';
+// Toolbox tidak punya sub rak: sub rak lama di bawah toolbox disembunyikan.
+const hiddenSub = t => !!t.ind && isToolbox(T[t.ind]);
+const activePlaces = () => S.tempat.filter(t => !t.off && !hiddenSub(t)).sort((a, b) => byName(a.n, b.n));
 const topPlaces = () => activePlaces().filter(t => !t.ind);
 const childRaks = tid => activePlaces().filter(t => t.ind === tid);
 function placeSummary(tid) {
@@ -223,7 +228,7 @@ function busyEnd(ok) {
   busyRender();
 }
 /* aksi yang menulis ke Sheet */
-const WRITE_ACTIONS = new Set(['addUnit', 'editUnit', 'editJenis', 'nonaktifUnit', 'aktifkanUnit', 'renameMerek', 'gabungJenis', 'addTempat', 'editTempat', 'nonaktifTempat', 'aktifTempat', 'setTempat',
+const WRITE_ACTIONS = new Set(['addUnit', 'editUnit', 'editJenis', 'nonaktifUnit', 'aktifkanUnit', 'renameMerek', 'gabungJenis', 'addTempat', 'editTempat', 'nonaktifTempat', 'aktifTempat', 'hapusTempat', 'setTempat',
   'fotoSet', 'fotoHapus', 'panduanSimpan', 'addMaterial', 'editMaterial', 'statusMaterial', 'stok', 'imporUnit', 'savePekerja', 'arsipkan', 'addPengambilan', 'returnPengambilan', 'batalKembali',
   'cancelPengambilan', 'addMaintenance', 'deleteMaintenance', 'buatRak', 'saranTolak', 'pulihKondisi', 'imporRak']);
 

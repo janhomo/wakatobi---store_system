@@ -160,6 +160,13 @@ document.addEventListener('click', async e => {
     case 'tempatoff': callEdit('nonaktifTempat', { id: t.dataset.id }, 'Tempat dinonaktifkan.', () => go('tempatlist', { root: true })); break;
     case 'tempataktif': callEdit('aktifTempat', { id: t.dataset.id }, 'Tempat diaktifkan kembali.', () => render()); break;
     case 'toggleoff': S.showOffT = !S.showOffT; renderTempatList(); break;
+    case 'tempathapus': {
+      const r = Number(t.dataset.r), key = 'tdel:' + r;
+      if (S.confirmDel === key) { S.confirmDel = null; tempatHapusMulai(r); }
+      else { S.confirmDel = key; if (S.view === 'tempat') render(); else renderTempatList(); setTimeout(() => { if (S.confirmDel === key) { S.confirmDel = null; if (S.view === 'tempat') render(); else if (S.view === 'tempatlist') renderTempatList(); } }, 4000); }
+      break;
+    }
+    case 'jpick': t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === t))); break;
     case 'tambahke': go('tambahtempat', { tid: t.dataset.id, form: { tab: t.dataset.tab || 'mesin', q: '', filt: 'belum', sel: [], selM: [] } }); break;
     case 'atab': if (S.form) { S.form.tab = t.dataset.t; S.form.q = ''; S.form.filt = 'belum'; $('#app').innerHTML = viewTambahTempat(); renderTambahTempat(); } break;
     case 'afilt': if (S.form) { S.form.filt = t.dataset.f; renderTambahTempat(); } break;

@@ -623,6 +623,14 @@ body.pinned .top .in:has(+ .prog){max-width:none}
 .trow .nm small.muted{font-weight:400; font-size:13px}
 .dpane .tbl td,.dpane .tbl th{white-space:nowrap}
 .dpane .tbl td:nth-child(3){white-space:normal}
+/* Penyimpanan per jenis */
+.h2.tgrp{display:flex; align-items:baseline; gap:8px}
+.h2.tgrp .cnt{font-family:inherit; font-size:15px; font-weight:600; letter-spacing:0; color:var(--muted); text-transform:none}
+.kseg.jseg{grid-template-columns:repeat(3,1fr)}
+.offrow{display:flex; align-items:center; gap:8px}
+.offrow .jcard{flex:1; min-width:0}
+.offrow .jcard[disabled]{opacity:.75}
+#toff{padding-bottom:72px}
 </style>
 </head>
 <body>
@@ -780,7 +788,7 @@ const S = {
   rwDate: null, rwArsip: false, rwOpenM: {}, rwSel: {}, rw: { list: null, error: false }, riw: { key: null, list: null, error: false }, logs: { list: null, error: false },
   mrId: null, mrBulan: null, mrMonths: null, mrLog: null, mrMode: 'edit', mrLedger: null, mrRekap: null,
   rwPrintProj: lsGet('qrg.rwproj', ''),
-  sampah: { list: null, error: false }, sampahUndo: null,
+  sampah: { list: null, error: false }, sampahUndo: null, tempatUndo: null,
   scan: null, picker: null, justAdded: null, focus: null
 };
 let J = {}, U = {}, JU = {}, T = {}, M = {};
@@ -794,7 +802,7 @@ function statusOf(label) {
 }
 function buildMaps() {
   J = {}; U = {}; JU = {}; T = {}; M = {};
-  S.tempat.forEach(t => { T[t.id] = t; });
+  S.tempat.forEach(t => { if (!T[t.id] || T[t.id].off) T[t.id] = t; }); // ID kembar di sheet: pakai yang aktif
   S.material.forEach(m => { M[m.id] = m; });
   S.jenis.forEach(j => { J[j.id] = j; JU[j.id] = []; });
   S.units.forEach(u => { U[u.k] = u; if (JU[u.j]) JU[u.j].push(u); });
@@ -846,7 +854,12 @@ const placeOf = u => (u && isLok(u.loc) ? T[u.loc] : null);
 const hasPlace = u => !!placeOf(u);
 const placeName = u => { const t = placeOf(u); return t ? t.n : ''; };
 const placeText = u => { const t = placeOf(u); return t ? t.n + (t.l ? ' · ' + t.l : '') : 'Belum punya tempat'; };
-const activePlaces = () => S.tempat.filter(t => !t.off).sort((a, b) => byName(a.n, b.n));
+const JENIS_TEMPAT = ['Rak', 'Toolbox', 'Lainnya'];
+const jenisT = t => t.ind ? '' : (JENIS_TEMPAT.includes(t.jn) ? t.jn : 'Rak');
+const isToolbox = t => !!t && jenisT(t) === 'Toolbox';
+// Toolbox tidak punya sub rak: sub rak lama di bawah toolbox disembunyikan.
+const hiddenSub = t => !!t.ind && isToolbox(T[t.ind]);
+const activePlaces = () => S.tempat.filter(t => !t.off && !hiddenSub(t)).sort((a, b) => byName(a.n, b.n));
 const topPlaces = () => activePlaces().filter(t => !t.ind);
 const childRaks = tid => activePlaces().filter(t => t.ind === tid);
 function placeSummary(tid) {
@@ -923,7 +936,7 @@ function busyEnd(ok) {
   busyRender();
 }
 /* aksi yang menulis ke Sheet */
-const WRITE_ACTIONS = new Set(['addUnit', 'editUnit', 'editJenis', 'nonaktifUnit', 'aktifkanUnit', 'renameMerek', 'gabungJenis', 'addTempat', 'editTempat', 'nonaktifTempat', 'aktifTempat', 'setTempat',
+const WRITE_ACTIONS = new Set(['addUnit', 'editUnit', 'editJenis', 'nonaktifUnit', 'aktifkanUnit', 'renameMerek', 'gabungJenis', 'addTempat', 'editTempat', 'nonaktifTempat', 'aktifTempat', 'hapusTempat', 'setTempat',
   'fotoSet', 'fotoHapus', 'panduanSimpan', 'addMaterial', 'editMaterial', 'statusMaterial', 'stok', 'imporUnit', 'savePekerja', 'arsipkan', 'addPengambilan', 'returnPengambilan', 'batalKembali',
   'cancelPengambilan', 'addMaintenance', 'deleteMaintenance', 'buatRak', 'saranTolak', 'pulihKondisi', 'imporRak']);
 
@@ -2101,10 +2114,16 @@ function callSampah(action, payload, doneText, after) {
 }
 function sampahPulihkan(id) { callSampah('pulihkanSampah', { id }, j => 'Dipulihkan: ' + (j.jumlah || 0) + ' catatan.', () => loadSampah()); }
 function sampahHapusMulai(id, label) {
-  if (S.sampahUndo) clearSampahUndo(true); // selesaikan dulu penghapusan sebelumnya yang masih menunggu
   if (S.sampah.list) S.sampah.list = S.sampah.list.filter(r => r.id !== id); // sembunyikan selama jendela undo
+  undoMulai({ label, commit: () => callSampah('hapusSampahPermanen', { id }, 'Dihapus permanen.', () => loadSampah()), batal: () => { toast('Dibatalkan.'); loadSampah(); } });
   renderLive();
-  S.sampahUndo = { id, label, remain: 10 };
+}
+// Jendela URUNGKAN 10 detik untuk hapus permanen (Sampah, tempat nonaktif). Data baru dikirim setelah 10 detik.
+// mark: nama kunci di S untuk menandai item yang sedang menunggu (disembunyikan dari daftar).
+function undoMulai(o, mark) {
+  if (S.sampahUndo) clearSampahUndo(true); // selesaikan dulu penghapusan sebelumnya yang masih menunggu
+  S.sampahUndo = { ...o, mark, remain: 10 };
+  if (mark) S[mark] = o;
   renderUtoast();
   S.sampahUndo.tick = setInterval(() => {
     if (!S.sampahUndo) return;
@@ -2124,14 +2143,16 @@ function renderUtoast() {
 function clearSampahUndo(commit) {
   const u = S.sampahUndo; if (!u) return;
   clearInterval(u.tick); S.sampahUndo = null;
+  if (u.mark) S[u.mark] = null;
   const el = $('#utoast'); if (el) el.hidden = true;
-  if (commit) callSampah('hapusSampahPermanen', { id: u.id }, 'Dihapus permanen.', () => loadSampah());
+  if (commit) u.commit();
 }
 function sampahUndo() {
-  if (!S.sampahUndo) return;
-  clearInterval(S.sampahUndo.tick); S.sampahUndo = null;
+  const u = S.sampahUndo; if (!u) return;
+  clearInterval(u.tick); S.sampahUndo = null;
+  if (u.mark) S[u.mark] = null;
   const el = $('#utoast'); if (el) el.hidden = true;
-  toast('Dibatalkan.'); loadSampah();
+  u.batal();
 }
 
 
@@ -2510,39 +2531,54 @@ function fiGo() {
 }
 function fiReset() { S.fimp = null; fiRender(); }
 /* ---------- Penyimpanan: tempat (rak, lemari, kontainer) dengan QR sendiri (LOK-xxx) ---------- */
-const placeIcon = () => '<span class="thumb ico">' + ic('box', 28) + '</span>';
+const placeIcon = t => '<span class="thumb ico">' + ic(t && isToolbox(t) ? 'tool' : 'box', 28) + '</span>';
 function viewTempatList() {
   if (!S.loaded && !S.tempat.length) return '<p class="empty">' + (S.loadError ? 'Data belum bisa dimuat. Cek sinyal lalu buka lagi.' : 'Memuat…') + '</p>';
   return '<input id="pq" class="field" type="search" placeholder="Cari tempat penyimpanan" value="' + esc(S.tq || '') + '" autocomplete="off" aria-label="Cari tempat" style="margin-bottom:10px">' +
-    '<p class="stats" id="tstats"></p>' + '<div id="rakbtn"></div>' + '<div class="jlist" id="tlist2"></div><div id="toff"></div>';
+    '<p class="stats" id="tstats"></p>' + '<div id="tlist2"></div><div id="toff"></div>';
 }
-function placeCard(t) {
+function placeCard(t, noOpen) {
   const sm = placeSummaryRollup(t), pills = [];
-  pills.push('<span class="pill rak">' + sm.units.length + ' mesin</span>');
+  if (!noOpen) pills.push('<span class="pill rak">' + sm.units.length + ' mesin</span>');
   if (sm.out) pills.push('<span class="pill out">' + sm.out + ' di luar</span>');
   if (sm.mats.length) pills.push('<span class="pill unk">' + sm.mats.length + ' material</span>');
   if (sm.low) pills.push('<span class="pill warn">' + sm.low + ' menipis</span>');
-  if (t.off) pills.push('<span class="pill unk">Nonaktif</span>');
-  return '<button class="jcard" data-action="opentempat" data-id="' + esc(t.id) + '">' + placeIcon() + '<span class="nm"><span class="code">' + esc(t.id) + '</span><b>' + esc(t.n) + '</b>' +
-    '<small>' + (esc(t.l) || '&nbsp;') + '</small><span class="pills">' + pills.join('') + '</span></span>' + ic('chev', 20) + '</button>';
+  if (t.off) pills.push('<span class="pill unk">' + (t.ind ? 'Sub rak' : jenisT(t)) + ' · Nonaktif</span>');
+  return '<button class="jcard"' + (noOpen ? ' disabled' : ' data-action="opentempat" data-id="' + esc(t.id) + '"') + '>' + placeIcon(t) + '<span class="nm"><span class="code">' + esc(t.id) + '</span><b>' + esc(t.n) + '</b>' +
+    '<small>' + (esc(t.l) || '&nbsp;') + '</small><span class="pills">' + pills.join('') + '</span></span>' + (noOpen ? '' : ic('chev', 20)) + '</button>';
 }
 function renderTempatList() {
   const el = $('#tlist2'); if (!el) return;
   const q = norm(S.tq || ''), list = topPlaces().filter(t => !q || norm(t.n + ' ' + t.l + ' ' + t.id).includes(q));
   const act = S.units.filter(u => !u.off), placed = act.filter(hasPlace).length;
   $('#tstats').textContent = topPlaces().length + ' tempat · ' + placed + ' mesin tersimpan · ' + (act.length - placed) + ' mesin belum punya tempat';
-  el.innerHTML = list.length ? list.map(placeCard).join('') :
-    '<p class="empty">' + (topPlaces().length ? 'Tidak ada tempat yang cocok.' : 'Belum ada tempat. Tekan Tempat baru, misalnya Rak 1 atau Lemari Kunci.') + '</p>';
-  $('#rakbtn').innerHTML = S.tempat.some(t => norm(t.n) === 'rak 001') ? '' : '<a class="dashed" style="margin-bottom:10px" href="#" data-action="rakbuat">' + ic('plus', 20) + 'Buat Rak 001 sampai Rak 050</a>';
+  // Tiga kelompok dengan judul dan jumlah: Rak, Toolbox, Lainnya.
+  const kosong = { Rak: 'Belum ada rak.', Toolbox: 'Belum ada toolbox.', Lainnya: 'Belum ada tempat lain.' };
+  const rakBtn = S.tempat.some(t => norm(t.n) === 'rak 001') ? '' : '<a class="dashed" style="margin-bottom:10px" href="#" data-action="rakbuat">' + ic('plus', 20) + 'Buat Rak 001 sampai Rak 050</a>';
+  el.innerHTML = !topPlaces().length ? '<p class="empty">Belum ada tempat. Tekan Tempat baru, misalnya Rak 1 atau Toolbox 01.</p>' + rakBtn :
+    (q && !list.length ? '<p class="empty">Tidak ada tempat yang cocok.</p>' : '') +
+    JENIS_TEMPAT.map(jn => {
+      const all = topPlaces().filter(t => jenisT(t) === jn), g = list.filter(t => jenisT(t) === jn);
+      if (q && !g.length) return '';
+      return '<h2 class="h2 tgrp">' + jn + ' <span class="cnt">' + (q ? g.length + ' dari ' + all.length : all.length) + '</span></h2>' + (jn === 'Rak' ? rakBtn : '') +
+        (g.length ? '<div class="jlist">' + g.map(t => placeCard(t)).join('') + '</div>' : '<p class="muted">' + kosong[jn] + '</p>');
+    }).join('');
   const off = S.tempat.filter(t => t.off && !t.ind);
-  $('#toff').innerHTML = off.length ? '<button class="btn ghost small block" style="margin-top:10px" data-action="toggleoff">' + (S.showOffT ? 'Sembunyikan' : 'Lihat') + ' tempat nonaktif (' + off.length + ')</button>' +
-    (S.showOffT ? '<div class="jlist" style="margin-top:8px">' + off.map(placeCard).join('') + '</div>' : '') : '';
+  const offRow = t => {
+    const key = 'tdel:' + t.r, dup = T[t.id] !== t; // ID kembar: kartu tidak bisa dibuka, karena kodenya menunjuk tempat aktif lain
+    return '<div class="offrow">' + placeCard(t, dup) +
+      '<button class="icobtn bad" data-action="tempathapus" data-r="' + t.r + '" aria-label="Hapus permanen ' + esc(t.n) + '">' + (S.confirmDel === key ? '<small><b>Yakin?</b></small>' : ic('trash', 20)) + '</button></div>';
+  };
+  const pending = S.tempatUndo ? S.tempatUndo.r : 0;
+  const offShow = off.filter(t => t.r !== pending);
+  $('#toff').innerHTML = offShow.length ? '<button class="btn ghost small block" style="margin-top:14px" data-action="toggleoff">' + (S.showOffT ? 'Sembunyikan' : 'Lihat') + ' tempat nonaktif (' + offShow.length + ')</button>' +
+    (S.showOffT ? '<p class="muted" style="font-size:13px;margin:8px 0">Tempat kosong bisa dihapus permanen. Sub raknya ikut terhapus. Ketuk tempat sampah 2 kali.</p><div class="jlist">' + offShow.map(offRow).join('') + '</div>' : '') : '';
 }
 
 function viewTempat() {
   const t = T[S.tid];
   if (!t) return '<p class="empty">' + (S.loaded ? 'Tempat tidak ditemukan.' : 'Memuat…') + '</p>';
-  const isSub = !!t.ind, parent = isSub ? T[t.ind] : null;
+  const isSub = !!t.ind, parent = isSub ? T[t.ind] : null, tb = isToolbox(t);
   const subs = isSub ? [] : childRaks(t.id);
   const sm = placeSummary(t.id), smAll = subs.length ? placeSummaryRollup(t) : sm, held = heldMap();
   const mrow = u => { const j = jenisOf(u), h = held.get(u.k);
@@ -2553,15 +2589,17 @@ function viewTempat() {
     '<button class="rnd" data-action="stokopen" data-id="' + esc(m.id) + '" data-t="Keluar" aria-label="Kurangi ' + esc(m.n) + '">−</button><span class="qty"><b>' + esc(fmtQty(m.q)) + '</b><small>' + esc(m.s) + '</small></span>' +
     '<button class="rnd" data-action="stokopen" data-id="' + esc(m.id) + '" data-t="Masuk" aria-label="Tambah ' + esc(m.n) + '">+</button></div>';
   const btns = [];
-  if (!isSub) btns.push('<button class="pbtn" data-action="subrakbaru" data-id="' + esc(t.id) + '">' + ic('plus', 22) + 'Sub rak</button>');
+  if (!isSub && !tb) btns.push('<button class="pbtn" data-action="subrakbaru" data-id="' + esc(t.id) + '">' + ic('plus', 22) + 'Sub rak</button>');
   btns.push('<button class="pbtn" data-action="tambahke" data-id="' + esc(t.id) + '" data-tab="mesin">' + ic('plus', 22) + 'Mesin</button>');
   btns.push('<button class="pbtn" data-action="tambahke" data-id="' + esc(t.id) + '" data-tab="material">' + ic('plus', 22) + 'Material</button>');
   return (isSub ? '<button class="ulink" data-action="opentempat" data-id="' + esc(parent.id) + '" style="margin-bottom:8px">' + ic('back', 16) + esc(parent.n) + '</button>' : '') +
-    (t.off ? '<p class="note warn" style="margin-bottom:10px">Tempat ini nonaktif. <button class="btn small ghost" style="display:inline-flex;min-height:36px;margin-left:6px" data-action="tempataktif" data-id="' + esc(t.id) + '">Aktifkan kembali</button></p>' : '') +
+    (t.off ? '<p class="note warn" style="margin-bottom:10px">Tempat ini nonaktif. <button class="btn small ghost" style="display:inline-flex;min-height:36px;margin-left:6px" data-action="tempataktif" data-id="' + esc(t.id) + '">Aktifkan kembali</button>' +
+      (isSub ? '' : '<button class="btn small ghost redo" style="display:inline-flex;min-height:36px;margin-left:6px" data-action="tempathapus" data-r="' + t.r + '">' + (S.confirmDel === 'tdel:' + t.r ? 'Yakin? Ketuk lagi' : 'Hapus permanen') + '</button>') + '</p>' : '') +
+    (isSub ? '' : '<p class="muted" style="margin:0 0 8px;font-size:14px">Jenis: <b>' + jenisT(t) + '</b></p>') +
     '<div class="stat3"><div><b>' + smAll.units.length + '</b><small>Mesin' + (subs.length ? ' (termasuk sub rak)' : '') + '</small></div><div><b>' + smAll.mats.length + '</b><small>Jenis material</small></div><div class="' + (smAll.low ? 'lowc' : '') + '"><b>' + smAll.low + '</b><small>Menipis</small></div></div>' +
-    '<div class="two" style="margin:10px 0"><a class="btn ghost small" href="label.html?kode=' + esc(t.id) + '">' + ic('print', 20) + 'Cetak QR tempat</a><button class="btn ghost small" data-action="tempatedit" data-id="' + esc(t.id) + '">' + ic('edit', 20) + 'Ubah nama</button></div>' +
-    (isSub ? '' : '<h2 class="h2" style="margin-top:6px">Sub rak</h2>' + (subs.length ? '<div class="jlist">' + subs.map(placeCard).join('') + '</div>' : '<p class="muted">Belum ada sub rak.</p>')) +
-    '<h2 class="h2" style="margin-top:6px">Mesin' + (isSub ? '' : ' di rak ini') + '</h2>' + (sm.units.length ? '<div class="tbox">' + sm.units.sort((a, b) => byName(jenisOf(a).n, jenisOf(b).n) || (Number(a.u) || 0) - (Number(b.u) || 0) || a.k.localeCompare(b.k)).map(mrow).join('') + '</div>' : '<p class="muted">Belum ada mesin di sini.</p>') +
+    '<div class="two" style="margin:10px 0"><a class="btn ghost small" href="label.html?kode=' + esc(t.id) + '">' + ic('print', 20) + 'Cetak QR tempat</a><button class="btn ghost small" data-action="tempatedit" data-id="' + esc(t.id) + '">' + ic('edit', 20) + (isSub ? 'Ubah nama' : 'Ubah nama/jenis') + '</button></div>' +
+    (isSub || tb ? '' : '<h2 class="h2" style="margin-top:6px">Sub rak</h2>' + (subs.length ? '<div class="jlist">' + subs.map(t => placeCard(t)).join('') + '</div>' : '<p class="muted">Belum ada sub rak.</p>')) +
+    '<h2 class="h2" style="margin-top:6px">Mesin' + (isSub ? '' : tb ? ' di toolbox ini' : jenisT(t) === 'Rak' ? ' di rak ini' : ' di sini') + '</h2>' + (sm.units.length ? '<div class="tbox">' + sm.units.sort((a, b) => byName(jenisOf(a).n, jenisOf(b).n) || (Number(a.u) || 0) - (Number(b.u) || 0) || a.k.localeCompare(b.k)).map(mrow).join('') + '</div>' : '<p class="muted">Belum ada mesin di sini.</p>') +
     '<h2 class="h2">Material · stok</h2>' + (sm.mats.length ? '<div class="tbox">' + sm.mats.sort((a, b) => byName(a.n, b.n)).map(matrow).join('') + '</div>' : '<p class="muted">Belum ada material di sini.</p>') +
     '<div class="pbar' + (btns.length > 1 ? ' pbar3' : '') + '">' + btns.join('') + '</div>';
 }
@@ -2614,7 +2652,10 @@ function viewTempatForm() {
   return '<div class="stack"><section class="card"><h3>' + (t ? t.id : (isSub ? 'Sub rak baru' : 'Tempat baru')) + '</h3><div class="stack">' +
     (induk ? '<p class="note info">Di dalam ' + esc(induk.n) + '.</p>' : '') +
     '<p class="note info">' + (t ? 'Kode ' + esc(t.id) + ' tidak berubah, jadi QR yang sudah dicetak tetap berlaku.' : (isSub ? 'Kode sub rak dibuat otomatis dari kode rak ini (contoh ' + esc(induk.id) + '-A). Setelah disimpan, QR sub rak bisa dicetak.' : 'Kode LOK dibuat otomatis. Setelah disimpan, QR tempat bisa dicetak.')) + '</p>' +
-    fld('pnama', isSub ? 'Nama sub rak' : 'Nama tempat', t ? t.n : '', { ph: isSub ? 'contoh: Tingkat 1' : 'contoh: Rak 1' }) +
+    (isSub ? '' : '<div><span class="lbl">Jenis</span><div class="kseg jseg" id="pjenis" role="group" aria-label="Jenis tempat">' +
+      JENIS_TEMPAT.map(j => '<button type="button" data-action="jpick" data-v="' + j + '" aria-pressed="' + (t ? jenisT(t) === j : (S.form && S.form.jn) === j) + '">' + j + '</button>').join('') + '</div>' +
+      '<small class="muted" style="font-size:13px">Toolbox tidak punya sub rak. Ketuk toolbox langsung tampil daftar mesin.</small></div>') +
+    fld('pnama', isSub ? 'Nama sub rak' : 'Nama tempat', t ? t.n : '', { ph: isSub ? 'contoh: Tingkat 1' : 'contoh: Rak 1, Toolbox 02' }) +
     fld('plokasi', 'Lokasi (boleh kosong)', t ? t.l : '', { ph: 'contoh: Gudang A', list: 'lokasiList' }) + '<datalist id="lokasiList">' + lokasi.map(l => '<option value="' + esc(l) + '">').join('') + '</datalist>' +
     '<button class="btn" data-action="tempatsave">Simpan</button></div></section>' +
     (t ? '<section class="card"><h3>' + (t.off ? 'Tempat nonaktif' : 'Nonaktifkan tempat') + '</h3>' + (t.off ? '<button class="btn ghost" data-action="tempataktif" data-id="' + esc(t.id) + '">Aktifkan kembali</button>' :
@@ -2623,11 +2664,29 @@ function viewTempatForm() {
 function saveTempat() {
   const n = clean(val('pnama')), l = clean(val('plokasi'));
   if (!n) { toast('Isi nama tempat.'); return; }
-  if (S.tid) callEdit('editTempat', { id: S.tid, nama: n, lokasi: l }, r => r.changed ? 'Tempat diubah.' : 'Tidak ada yang berubah.');
+  const t = S.tid ? T[S.tid] : null, isSub = t ? !!t.ind : !!(S.form && S.form.induk), jenis = isSub ? '' : ksegVal('pjenis');
+  if (!isSub && !jenis) { toast('Pilih jenis: Rak, Toolbox, atau Lainnya.'); return; }
+  if (S.tid) callEdit('editTempat', { id: S.tid, nama: n, lokasi: l, jenis: isSub ? undefined : jenis }, r => r.changed ? 'Tempat diubah.' : 'Tidak ada yang berubah.');
   else {
     const induk = (S.form && S.form.induk) || '';
-    callEdit('addTempat', { nama: n, lokasi: l, induk }, r => (induk ? 'Sub rak dibuat: ' : 'Tempat dibuat: ') + r.id, r => go('tempat', { tid: r.id, replace: true }));
+    callEdit('addTempat', { nama: n, lokasi: l, induk, jenis }, r => (induk ? 'Sub rak dibuat: ' : 'Tempat dibuat: ') + r.id, r => go('tempat', { tid: r.id, replace: true }));
   }
+}
+
+/* ---------- hapus permanen tempat nonaktif: 2 ketukan, lalu 10 detik URUNGKAN, baru dikirim ---------- */
+function tempatHapusMulai(r) {
+  const t = S.tempat.find(x => x.r === r && x.off);
+  if (!t) { toast('Tempat tidak ditemukan. Muat ulang data.'); return; }
+  const isi = !T[t.id] || T[t.id] === t ? [t.id, ...S.tempat.filter(x => x.ind === t.id).map(x => x.id)] : [];
+  const nu = S.units.filter(u => isi.includes(u.loc)).length, nm = allMaterial().filter(m => isi.includes(m.loc)).length;
+  if (nu || nm) { toast('Tidak bisa dihapus. Masih ada ' + nu + ' mesin dan ' + nm + ' material di sini.'); return; }
+  ensureMe(() => {
+    const nSub = isi.length ? isi.length - 1 : 0;
+    undoMulai({ label: t.n + (nSub ? ' + ' + nSub + ' sub rak' : ''), r,
+      commit: () => callEdit('hapusTempat', { id: t.id, baris: t.r, nama: t.n }, j => 'Dihapus permanen: ' + t.n + (j.sub ? ' dan ' + j.sub + ' sub rak.' : '.'), () => { if (S.view === 'tempat') go('tempatlist', { root: true }); else render(); }),
+      batal: () => { toast('Dibatalkan.'); render(); } }, 'tempatUndo');
+    if (S.view === 'tempat') go('tempatlist', { root: true }); else renderTempatList();
+  });
 }
 /* ---------- Material: bahan habis pakai dengan stok (MAT-xxx) ---------- */
 const matIcon = () => '<span class="thumb ico">' + ic('layers', 26) + '</span>';
@@ -3902,6 +3961,13 @@ document.addEventListener('click', async e => {
     case 'tempatoff': callEdit('nonaktifTempat', { id: t.dataset.id }, 'Tempat dinonaktifkan.', () => go('tempatlist', { root: true })); break;
     case 'tempataktif': callEdit('aktifTempat', { id: t.dataset.id }, 'Tempat diaktifkan kembali.', () => render()); break;
     case 'toggleoff': S.showOffT = !S.showOffT; renderTempatList(); break;
+    case 'tempathapus': {
+      const r = Number(t.dataset.r), key = 'tdel:' + r;
+      if (S.confirmDel === key) { S.confirmDel = null; tempatHapusMulai(r); }
+      else { S.confirmDel = key; if (S.view === 'tempat') render(); else renderTempatList(); setTimeout(() => { if (S.confirmDel === key) { S.confirmDel = null; if (S.view === 'tempat') render(); else if (S.view === 'tempatlist') renderTempatList(); } }, 4000); }
+      break;
+    }
+    case 'jpick': t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === t))); break;
     case 'tambahke': go('tambahtempat', { tid: t.dataset.id, form: { tab: t.dataset.tab || 'mesin', q: '', filt: 'belum', sel: [], selM: [] } }); break;
     case 'atab': if (S.form) { S.form.tab = t.dataset.t; S.form.q = ''; S.form.filt = 'belum'; $('#app').innerHTML = viewTambahTempat(); renderTambahTempat(); } break;
     case 'afilt': if (S.form) { S.form.filt = t.dataset.f; renderTambahTempat(); } break;
