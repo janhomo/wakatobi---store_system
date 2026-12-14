@@ -147,7 +147,8 @@ function rand6_() { return String(Math.floor(100000 + Math.random() * 900000)); 
 function randKey_() { var s = ''; for (var i = 0; i < 40; i++) s += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(Math.floor(Math.random() * 36)); return s; }
 
 /* ---------- web app ---------- */
-function doGet() { return json_({ ok: true, info: 'QR Aset Gudang v3 aktif' }); }
+var VERSI = '2026-12-14 Penyimpanan Jenis';
+function doGet() { return json_({ ok: true, info: 'QR Aset Gudang v3 aktif', versi: VERSI }); }
 
 function doPost(e) {
   var out;
