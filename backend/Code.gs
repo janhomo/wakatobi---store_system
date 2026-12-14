@@ -1027,15 +1027,15 @@ function jenisTempat_(r) {
 // Nama berisi "toolbox" = Toolbox, nama diawali "Rak" = Rak, lainnya (mis. Gudang Karpenter) = Lainnya.
 function pastikanJenisTempat_() {
   var sh = sheet_('Tempat');
-  if (!sh || str_(sh.getRange(1, 6).getValue()) === 'Jenis') return 0;
-  sh.getRange(1, 6).setValue('Jenis').setFontWeight('bold').setBackground('#1F5F8B').setFontColor('#FFFFFF');
+  if (!sh || str_(sh.getRange(1, 6, 1, 1).getValues()[0][0]) === 'Jenis') return 0;
+  sh.getRange(1, 6, 1, 1).setValues([['Jenis']]).setFontWeight('bold').setBackground('#1F5F8B').setFontColor('#FFFFFF');
   sh.getRange('F:F').setNumberFormat('@');
   var rows = rows_('Tempat'), n = 0;
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
     if (str_(r[0]) === '' || clean_(r[4]) || clean_(r[5])) continue;
     var nm = clean_(r[1]), j = /toolbox/i.test(nm) ? 'Toolbox' : /^rak\b/i.test(nm) ? 'Rak' : 'Lainnya';
-    sh.getRange(i + 2, 6).setValue(j); n++;
+    sh.getRange(i + 2, 6, 1, 1).setValues([[j]]); n++;
   }
   if (n) log_('', 'Jenis tempat otomatis', n + ' tempat diberi Jenis (Rak/Toolbox/Lainnya)', 'Sistem');
   return n;
@@ -1118,7 +1118,7 @@ function migrasiSubRak_() {
   return { changed: changed.length };
 }
 function addTempat_(r) {
-  var n = clean_(r.nama), l = clean_(r.lokasi), induk = clean_(r.induk), jn = clean_(r.jenis);
+  var n = clean_(r.nama), l = clean_(r.lokasi), induk = clean_(r.induk), jn = clean_(r.jenis) || 'Rak'; // aplikasi selalu kirim jenis; kosong = Rak
   if (!n) return err_('Nama tempat wajib diisi.');
   if (!induk && JENIS_TEMPAT.indexOf(jn) < 0) return err_('Pilih jenis: Rak, Toolbox, atau Lainnya.');
   if (n.length > 60 || l.length > 60) return err_('Nama terlalu panjang.');
