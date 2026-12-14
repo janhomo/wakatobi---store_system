@@ -853,7 +853,8 @@ const hasPlace = u => !!placeOf(u);
 const placeName = u => { const t = placeOf(u); return t ? t.n : ''; };
 const placeText = u => { const t = placeOf(u); return t ? t.n + (t.l ? ' · ' + t.l : '') : 'Belum punya tempat'; };
 const JENIS_TEMPAT = ['Rak', 'Toolbox', 'Lainnya'];
-const jenisT = t => t.ind ? '' : (JENIS_TEMPAT.includes(t.jn) ? t.jn : 'Rak');
+// Jenis dari server; jika kosong (server lama / kolom belum terisi) ditebak dari nama, sama seperti server.
+const jenisT = t => t.ind ? '' : JENIS_TEMPAT.includes(t.jn) ? t.jn : /toolbox/i.test(t.n || '') ? 'Toolbox' : /^rak\b/i.test(t.n || '') ? 'Rak' : 'Lainnya';
 const isToolbox = t => !!t && jenisT(t) === 'Toolbox';
 // Toolbox tidak punya sub rak: sub rak lama di bawah toolbox disembunyikan.
 const hiddenSub = t => !!t.ind && isToolbox(T[t.ind]);
