@@ -318,6 +318,11 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'sundo': sampahUndo(); break;
+    /* log perubahan: Bersihkan (tekan 2 kali, lalu 10 detik untuk URUNGKAN) */
+    case 'logbersih':
+      if (S.confirmDel === 'log:bersih') { S.confirmDel = null; renderChrome(); ensureMe(() => logBersihMulai()); }
+      else { S.confirmDel = 'log:bersih'; renderChrome(); setTimeout(() => { if (S.confirmDel === 'log:bersih') { S.confirmDel = null; if (S.view === 'log') renderChrome(); } }, 4000); }
+      break;
     /* pekerja */
     case 'addname': { const n = $('#newName'), d = $('#newDept'), v = clean(n.value); if (v) { if (await saveWorkers([...S.pekerja, { n: v, d: d.value }])) { n.value = ''; toast('Pekerja ditambahkan.'); } } else toast('Isi nama pekerja.'); break; }
     case 'doimport': {

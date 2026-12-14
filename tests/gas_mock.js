@@ -18,6 +18,9 @@ class Sheet {
   }
   appendRow(row) { this.data[this.getLastRow()] = row.slice(); }
   deleteRow(i) { this.data.splice(i - 1, 1); }
+  deleteRows(i, n) { this.data.splice(i - 1, n); }
+  getMaxRows() { return Math.max(this.data.length, 1); }
+  insertRowAfter(i) { this.data.splice(i, 0, []); }
   setFrozenRows() {} setColumnWidths() {}
   setName(n) { this.name = n; return this; }
 }

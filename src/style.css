@@ -369,7 +369,25 @@ details summary{cursor:pointer; min-height:44px; display:flex; align-items:cente
   #printArea .pmeta{text-align:right; font-size:10pt}
   #printArea .ttdline{margin-top:14mm; border-top:1px solid #000; width:50mm}
   #printArea .psub{color:#333}
+  #printArea .ppage{break-after:page; page-break-after:always}
+  #printArea .ppage:last-child{break-after:auto; page-break-after:auto}
 }
+/* cetak bulanan pengambilan: dipakai juga di #pmeasure (ukur tinggi baris sebelum dibagi per halaman) */
+#pmeasure{position:absolute; left:-10000px; top:0; width:186mm; visibility:hidden}
+#pmeasure .pbulan,#printArea .pbulan{color:#000; font-family:Arial,Helvetica,sans-serif; font-size:9.5pt}
+#pmeasure .pbulan .phead2,#printArea .pbulan .phead2{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:3mm}
+#pmeasure .pbulan .plogo,#printArea .pbulan .plogo{height:13mm; width:auto}
+#pmeasure .pbulan .pmeta,#printArea .pbulan .pmeta{text-align:right; font-size:10pt}
+#pmeasure .pbulan .ttdline,#printArea .pbulan .ttdline{margin-top:10mm; border-top:1px solid #000; width:50mm}
+#pmeasure .pbulan h1,#printArea .pbulan h1{font-size:14pt; margin:0 0 2px}
+#pmeasure .pbulan .psub,#printArea .pbulan .psub{margin:0 0 3mm; color:#333}
+#pmeasure .pbulan table,#printArea .pbulan table{width:100%; border-collapse:collapse; table-layout:fixed}
+#pmeasure .pbulan th,#pmeasure .pbulan td,#printArea .pbulan th,#printArea .pbulan td{border:1px solid #000; padding:1.5px 5px; vertical-align:middle; text-align:left; overflow-wrap:anywhere; line-height:1.2}
+#pmeasure .pbulan th,#printArea .pbulan th{background:#eee}
+#pmeasure .pbulan tr,#printArea .pbulan tr{height:8.6mm; break-inside:avoid; page-break-inside:avoid}
+#pmeasure .pbulan thead tr,#printArea .pbulan thead tr{height:7mm}
+#pmeasure .pbulan small,#printArea .pbulan small{font-size:8pt}
+#pmeasure .pbulan .pnum,#printArea .pbulan .pnum{margin:2mm 0 0; text-align:right; font-size:9pt}
 
 /* tambahan */
 .kseg{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
@@ -561,6 +579,7 @@ button.loading{opacity:.75; cursor:progress}
 /* ---- header: tombol + Mesin baru ---- */
 .hbtn.txt{width:auto; padding:0 12px; gap:6px; font-weight:700; font-size:15px; border:1.5px solid rgba(255,255,255,.45)}
 .hbtn.txt span{white-space:nowrap}
+.hbtn.txt.confirm{background:var(--bad); border-color:var(--bad); color:#fff}
 .top .in .hbtn.txt{margin-right:4px}
 
 /* ---- kartu unit (tiga tingkat) ---- */
