@@ -624,8 +624,6 @@ body.pinned .top .in:has(+ .prog){max-width:none}
 .dpane .tbl td,.dpane .tbl th{white-space:nowrap}
 .dpane .tbl td:nth-child(3){white-space:normal}
 /* Penyimpanan per jenis */
-.h2.tgrp{display:flex; align-items:baseline; gap:8px}
-.h2.tgrp .cnt{font-family:inherit; font-size:15px; font-weight:600; letter-spacing:0; color:var(--muted); text-transform:none}
 .kseg.jseg{grid-template-columns:repeat(3,1fr)}
 .offrow{display:flex; align-items:center; gap:8px}
 .offrow .jcard{flex:1; min-width:0}
@@ -2535,7 +2533,7 @@ const placeIcon = t => '<span class="thumb ico">' + ic(t && isToolbox(t) ? 'tool
 function viewTempatList() {
   if (!S.loaded && !S.tempat.length) return '<p class="empty">' + (S.loadError ? 'Data belum bisa dimuat. Cek sinyal lalu buka lagi.' : 'Memuat…') + '</p>';
   return '<input id="pq" class="field" type="search" placeholder="Cari tempat penyimpanan" value="' + esc(S.tq || '') + '" autocomplete="off" aria-label="Cari tempat" style="margin-bottom:10px">' +
-    '<p class="stats" id="tstats"></p>' + '<div id="tlist2"></div><div id="toff"></div>';
+    '<div class="fchips" id="tchips" role="group" aria-label="Jenis tempat"></div>' + '<p class="stats" id="tstats"></p>' + '<div id="tlist2"></div><div id="toff"></div>';
 }
 function placeCard(t, noOpen) {
   const sm = placeSummaryRollup(t), pills = [];
@@ -2552,17 +2550,14 @@ function renderTempatList() {
   const q = norm(S.tq || ''), list = topPlaces().filter(t => !q || norm(t.n + ' ' + t.l + ' ' + t.id).includes(q));
   const act = S.units.filter(u => !u.off), placed = act.filter(hasPlace).length;
   $('#tstats').textContent = topPlaces().length + ' tempat · ' + placed + ' mesin tersimpan · ' + (act.length - placed) + ' mesin belum punya tempat';
-  // Tiga kelompok dengan judul dan jumlah: Rak, Toolbox, Lainnya.
-  const kosong = { Rak: 'Belum ada rak.', Toolbox: 'Belum ada toolbox.', Lainnya: 'Belum ada tempat lain.' };
-  const rakBtn = S.tempat.some(t => norm(t.n) === 'rak 001') ? '' : '<a class="dashed" style="margin-bottom:10px" href="#" data-action="rakbuat">' + ic('plus', 20) + 'Buat Rak 001 sampai Rak 050</a>';
-  el.innerHTML = !topPlaces().length ? '<p class="empty">Belum ada tempat. Tekan Tempat baru, misalnya Rak 1 atau Toolbox 01.</p>' + rakBtn :
-    (q && !list.length ? '<p class="empty">Tidak ada tempat yang cocok.</p>' : '') +
-    JENIS_TEMPAT.map(jn => {
-      const all = topPlaces().filter(t => jenisT(t) === jn), g = list.filter(t => jenisT(t) === jn);
-      if (q && !g.length) return '';
-      return '<h2 class="h2 tgrp">' + jn + ' <span class="cnt">' + (q ? g.length + ' dari ' + all.length : all.length) + '</span></h2>' + (jn === 'Rak' ? rakBtn : '') +
-        (g.length ? '<div class="jlist">' + g.map(t => placeCard(t)).join('') + '</div>' : '<p class="muted">' + kosong[jn] + '</p>');
-    }).join('');
+  // Chip jenis: Semua, Rak, Toolbox, Lainnya. Sekali ketuk, daftar berganti.
+  const jf = S.tjn || 'Semua', nJ = jn => topPlaces().filter(t => jenisT(t) === jn).length;
+  $('#tchips').innerHTML = ['Semua', ...JENIS_TEMPAT].map(v => '<button class="fchip" data-action="tjenis" data-f="' + v + '" aria-pressed="' + (jf === v) + '">' + v + ' · ' + (v === 'Semua' ? topPlaces().length : nJ(v)) + '</button>').join('');
+  const shown = list.filter(t => jf === 'Semua' || jenisT(t) === jf);
+  const kosong = { Semua: 'Belum ada tempat. Tekan Tempat baru, misalnya Rak 1 atau Toolbox 01.', Rak: 'Belum ada rak.', Toolbox: 'Belum ada toolbox. Tekan Tempat baru lalu pilih Toolbox.', Lainnya: 'Belum ada tempat lain.' };
+  const rakBtn = (jf === 'Semua' || jf === 'Rak') && !S.tempat.some(t => norm(t.n) === 'rak 001') ? '<a class="dashed" style="margin-bottom:10px" href="#" data-action="rakbuat">' + ic('plus', 20) + 'Buat Rak 001 sampai Rak 050</a>' : '';
+  el.innerHTML = rakBtn + (shown.length ? '<div class="jlist">' + shown.map(t => placeCard(t)).join('') + '</div>' :
+    '<p class="empty">' + (q ? 'Tidak ada tempat yang cocok.' : kosong[jf]) + '</p>');
   const off = S.tempat.filter(t => t.off && !t.ind);
   const offRow = t => {
     const key = 'tdel:' + t.r, dup = T[t.id] !== t; // ID kembar: kartu tidak bisa dibuka, karena kodenya menunjuk tempat aktif lain
@@ -3961,6 +3956,7 @@ document.addEventListener('click', async e => {
     case 'tempatoff': callEdit('nonaktifTempat', { id: t.dataset.id }, 'Tempat dinonaktifkan.', () => go('tempatlist', { root: true })); break;
     case 'tempataktif': callEdit('aktifTempat', { id: t.dataset.id }, 'Tempat diaktifkan kembali.', () => render()); break;
     case 'toggleoff': S.showOffT = !S.showOffT; renderTempatList(); break;
+    case 'tjenis': S.tjn = t.dataset.f; renderTempatList(); break;
     case 'tempathapus': {
       const r = Number(t.dataset.r), key = 'tdel:' + r;
       if (S.confirmDel === key) { S.confirmDel = null; tempatHapusMulai(r); }

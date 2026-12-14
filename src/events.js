@@ -160,6 +160,7 @@ document.addEventListener('click', async e => {
     case 'tempatoff': callEdit('nonaktifTempat', { id: t.dataset.id }, 'Tempat dinonaktifkan.', () => go('tempatlist', { root: true })); break;
     case 'tempataktif': callEdit('aktifTempat', { id: t.dataset.id }, 'Tempat diaktifkan kembali.', () => render()); break;
     case 'toggleoff': S.showOffT = !S.showOffT; renderTempatList(); break;
+    case 'tjenis': S.tjn = t.dataset.f; renderTempatList(); break;
     case 'tempathapus': {
       const r = Number(t.dataset.r), key = 'tdel:' + r;
       if (S.confirmDel === key) { S.confirmDel = null; tempatHapusMulai(r); }

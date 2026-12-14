@@ -611,8 +611,6 @@ body.pinned .top .in:has(+ .prog){max-width:none}
 .dpane .tbl td,.dpane .tbl th{white-space:nowrap}
 .dpane .tbl td:nth-child(3){white-space:normal}
 /* Penyimpanan per jenis */
-.h2.tgrp{display:flex; align-items:baseline; gap:8px}
-.h2.tgrp .cnt{font-family:inherit; font-size:15px; font-weight:600; letter-spacing:0; color:var(--muted); text-transform:none}
 .kseg.jseg{grid-template-columns:repeat(3,1fr)}
 .offrow{display:flex; align-items:center; gap:8px}
 .offrow .jcard{flex:1; min-width:0}
