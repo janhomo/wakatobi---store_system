@@ -36,7 +36,7 @@ var HEADERS = {
   'Log Perubahan': ['Waktu', 'Kode Aset', 'Aksi', 'Detail', 'Oleh'],
   'Pengaturan': ['Kunci', 'Nilai'],
   'Foto': ['ID Jenis', 'Foto', 'Diubah'],
-  'Tempat': ['ID Tempat', 'Nama', 'Lokasi', 'Status', 'Induk'],
+  'Tempat': ['ID Tempat', 'Nama', 'Lokasi', 'Status', 'Induk', 'Jenis'],
   'Panduan': ['ID Jenis', 'Versi', 'Peringatan', 'Alat dan Bahan', 'Langkah', 'Interval (bulan)', 'Tautan Manual', 'Oleh', 'Waktu'],
   'Material': ['ID Material', 'Nama', 'Kategori', 'Merek', 'Satuan', 'Stok', 'Batas Menipis', 'Tempat', 'Status'],
   'Stok Log': ['ID', 'Waktu', 'ID Material', 'Jenis', 'Jumlah', 'Stok Sesudah', 'Oleh', 'Catatan', 'Project', 'Resort'],
@@ -57,7 +57,7 @@ var TEXT_COLS = {
   'Pengaturan': ['B:B'],
   'Foto': ['C:C'],
   'Panduan': ['C:E', 'G:G', 'I:I'],
-  'Tempat': ['B:C', 'E:E'],
+  'Tempat': ['B:C', 'E:F'],
   'Material': ['B:E'],
   'Stok Log': ['B:B', 'G:H'],
   'Skema Maintenance': ['A:G'],
@@ -96,6 +96,8 @@ function setup() {
   if (!getSetting_('JAM PULANG')) setSetting_('JAM PULANG', '17:00');
   var first = ss.getSheets()[0];
   if (['Sheet1', 'Sheet 1', 'Lembar1'].indexOf(first.getName()) >= 0) { try { ss.deleteSheet(first); } catch (e) {} }
+  var mjt = pastikanJenisTempat_();
+  if (mjt) made.push(mjt + ' tempat diberi Jenis (Rak/Toolbox/Lainnya)');
   var mg = migrasiTempat_();
   if (mg.made) made.push(mg.made + ' tempat dibuat dari kolom Tempat lama');
   var ms = migrasiSubRak_();
@@ -145,7 +147,8 @@ function rand6_() { return String(Math.floor(100000 + Math.random() * 900000)); 
 function randKey_() { var s = ''; for (var i = 0; i < 40; i++) s += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(Math.floor(Math.random() * 36)); return s; }
 
 /* ---------- web app ---------- */
-function doGet() { return json_({ ok: true, info: 'QR Aset Gudang v3 aktif' }); }
+var VERSI = '2026-12-14 Penyimpanan Jenis';
+function doGet() { return json_({ ok: true, info: 'QR Aset Gudang v3 aktif', versi: VERSI }); }
 
 function doPost(e) {
   var out;
@@ -194,7 +197,7 @@ function login_(req) {
 }
 
 var BUTUH_NAMA = ['addUnit', 'editUnit', 'editJenis', 'nonaktifUnit', 'aktifkanUnit', 'renameMerek', 'gabungJenis',
-  'addTempat', 'editTempat', 'nonaktifTempat', 'aktifTempat', 'setTempat', 'fotoSet', 'fotoHapus', 'panduanSimpan',
+  'addTempat', 'editTempat', 'nonaktifTempat', 'aktifTempat', 'hapusTempat', 'setTempat', 'fotoSet', 'fotoHapus', 'panduanSimpan',
   'addMaterial', 'editMaterial', 'statusMaterial', 'imporUnit', 'imporRak', 'buatRak', 'saranTolak',
   'skemaAddKolom', 'skemaEditKolom', 'skemaHapusKolom', 'hapusUnit', 'hapusJenis',
   'pindahSampah', 'pulihkanSampah', 'hapusSampahPermanen', 'simpanCatatanHarian'];
@@ -203,6 +206,7 @@ function route_(req) {
   if (BUTUH_NAMA.indexOf(req.action) >= 0 && !PENGEDIT.some(function (n) { return same_(n, req.oleh); })) return { ok: false, error: 'Hanya Abidin, Vikar, dan La Ode Riyan Syaputra yang boleh mengubah data.' };
   switch (req.action) {
     case 'bootstrap':
+      pastikanJenisTempat_();
       return { ok: true, jenis: listJenis_(), unit: listUnit_(), kategori: listKategori_(), pekerja: listPekerja_(), maintenance: listMaintenance_(),
                tempat: listTempat_(), material: listMaterial_(), skema: skemaAll_(),
                pengambilan: listPengambilan_(req.tgl), belum: listBelum_(), cfg: { jamPulang: getSetting_('JAM PULANG') || '17:00', saranTolak: getSetting_('SARAN DITOLAK') || '', pengedit: PENGEDIT }, serverDate: today_() };
@@ -250,6 +254,7 @@ function route_(req) {
     case 'editTempat': return editTempat_(req);
     case 'nonaktifTempat': return statusTempat_(req, true);
     case 'aktifTempat': return statusTempat_(req, false);
+    case 'hapusTempat': return hapusTempat_(req);
     case 'setTempat': return setTempat_(req);
     case 'fotoGet': return fotoGet_(req.ids);
     case 'fotoSet': return fotoSet_(req);
@@ -1006,31 +1011,76 @@ function isiSubRak10_(induk) {
 function migrasiSubRak10_() {
   var total = 0;
   filled_('Tempat').forEach(function (r) {
-    if (!clean_(r[4]) && str_(r[3]).toLowerCase() !== 'nonaktif') total += isiSubRak10_(str_(r[0]));
+    if (!clean_(r[4]) && str_(r[3]).toLowerCase() !== 'nonaktif' && jenisTempat_(r) === 'Rak') total += isiSubRak10_(str_(r[0]));
   });
   if (total) log_('', 'Sub rak otomatis', total + ' sub rak dibuat supaya tiap rak minimal punya 10 (A..J)', 'Sistem');
   return { dibuat: total };
 }
+// Jenis tempat induk: Rak, Toolbox, atau Lainnya. Kosong = Rak (tempat lama). Sub rak tidak punya jenis.
+var JENIS_TEMPAT = ['Rak', 'Toolbox', 'Lainnya'];
+function tebakJenis_(nama) { nama = clean_(nama); return /toolbox/i.test(nama) ? 'Toolbox' : /^rak\b/i.test(nama) ? 'Rak' : 'Lainnya'; }
+function jenisTempat_(r) {
+  if (clean_(r[4])) return '';
+  var j = clean_(r[5]);
+  for (var i = 0; i < JENIS_TEMPAT.length; i++) if (same_(j, JENIS_TEMPAT[i])) return JENIS_TEMPAT[i];
+  return tebakJenis_(r[1]);
+}
+// Isi kolom Jenis (F) di tab Tempat untuk tempat induk yang masih kosong. Aman dijalankan berulang:
+// dicek setiap bootstrap, bukan hanya sekali, karena setup() juga menulis judul kolom "Jenis" lebih dulu.
+// Nama berisi "toolbox" = Toolbox, nama diawali "Rak" = Rak, lainnya (mis. Gudang Karpenter) = Lainnya.
+function pastikanJenisTempat_() {
+  var sh = sheet_('Tempat');
+  if (!sh) return 0;
+  if (str_(sh.getRange(1, 6, 1, 1).getValues()[0][0]) !== 'Jenis') {
+    sh.getRange(1, 6, 1, 1).setValues([['Jenis']]).setFontWeight('bold').setBackground('#1F5F8B').setFontColor('#FFFFFF');
+  }
+  var rows = rows_('Tempat'), n = 0;
+  if (!rows.length) return 0;
+  var col = rows.map(function (r) {
+    if (str_(r[0]) === '' || clean_(r[4]) || clean_(r[5])) return [r[5]];
+    n++;
+    return [tebakJenis_(r[1])];
+  });
+  if (!n) return 0;
+  sh.getRange(2, 6, col.length, 1).setNumberFormat('@').setValues(col);
+  log_('', 'Jenis tempat otomatis', n + ' tempat diberi Jenis (Rak/Toolbox/Lainnya)', 'Sistem');
+  return n;
+}
+// Cari tempat per ID. Ada ID kembar di sheet (contoh LOK-002 nonaktif dan LOK-002 aktif): pilih baris yang aktif.
+function findTempat_(id) {
+  var rows = rows_('Tempat'), off = null;
+  for (var i = 0; i < rows.length; i++) {
+    if (str_(rows[i][0]) !== str_(id)) continue;
+    if (str_(rows[i][3]).toLowerCase() !== 'nonaktif') return { i: i, row: rows[i] };
+    if (!off) off = { i: i, row: rows[i] };
+  }
+  return off;
+}
 function tempatOk_(v) {
   v = clean_(v);
   if (!v) return true;
-  var f = isLok_(v) ? findRow_('Tempat', v) : null;
+  var f = isLok_(v) ? findTempat_(v) : null;
   return !!f && str_(f.row[3]).toLowerCase() !== 'nonaktif';
 }
 function tempatLabel_(v) {
   v = clean_(v);
   if (!v) return '(kosong)';
   if (isLok_(v)) {
-    var f = findRow_('Tempat', v);
+    var f = findTempat_(v);
     if (!f) return v;
     var nm = clean_(f.row[1]), ind = clean_(f.row[4]);
-    if (ind) { var pf = findRow_('Tempat', ind); if (pf) nm = clean_(pf.row[1]) + ' > ' + nm; }
+    if (ind) { var pf = findTempat_(ind); if (pf) nm = clean_(pf.row[1]) + ' > ' + nm; }
     return nm + ' (' + v + ')';
   }
   return v;
 }
 function listTempat_() {
-  return filled_('Tempat').map(function (r) { return { id: str_(r[0]), n: clean_(r[1]), l: clean_(r[2]), off: str_(r[3]).toLowerCase() === 'nonaktif', ind: str_(r[4]) }; });
+  var out = [];
+  rows_('Tempat').forEach(function (r, i) {
+    if (str_(r[0]) === '') return;
+    out.push({ id: str_(r[0]), n: clean_(r[1]), l: clean_(r[2]), off: str_(r[3]).toLowerCase() === 'nonaktif', ind: str_(r[4]), jn: jenisTempat_(r), r: i + 2 });
+  });
+  return out;
 }
 // Isi kolom Tempat lama (teks bebas, contoh "Gudang Karpenter") menjadi tempat LOK-xxx. "Gudang" saja dianggap belum punya tempat.
 function migrasiTempat_() {
@@ -1074,14 +1124,16 @@ function migrasiSubRak_() {
   return { changed: changed.length };
 }
 function addTempat_(r) {
-  var n = clean_(r.nama), l = clean_(r.lokasi), induk = clean_(r.induk);
+  var n = clean_(r.nama), l = clean_(r.lokasi), induk = clean_(r.induk), jn = clean_(r.jenis) || 'Rak'; // aplikasi selalu kirim jenis; kosong = Rak
   if (!n) return err_('Nama tempat wajib diisi.');
+  if (!induk && JENIS_TEMPAT.indexOf(jn) < 0) return err_('Pilih jenis: Rak, Toolbox, atau Lainnya.');
   if (n.length > 60 || l.length > 60) return err_('Nama terlalu panjang.');
   if (induk) {
-    var pf = findRow_('Tempat', induk);
+    var pf = findTempat_(induk);
     if (!pf) return err_('Rak induk tidak ditemukan.');
     if (str_(pf.row[3]).toLowerCase() === 'nonaktif') return err_('Rak induk nonaktif.');
     if (clean_(pf.row[4])) return err_('Sub rak tidak bisa punya sub rak lagi.');
+    if (jenisTempat_(pf.row) === 'Toolbox') return err_('Toolbox tidak punya sub rak.');
   }
   var dup = filled_('Tempat').some(function (x) { return same_(x[1], n) && str_(x[3]).toLowerCase() !== 'nonaktif' && clean_(x[4]) === induk; });
   if (dup) return err_('Tempat bernama ' + n + ' sudah ada.');
@@ -1093,40 +1145,84 @@ function addTempat_(r) {
     if (num > 999) return err_('Nomor LOK sudah penuh (999).');
     id = 'LOK-' + pad3_(num);
   }
-  sheet_('Tempat').appendRow([id, n, l, '', induk]);
-  log_(id, induk ? 'Tambah sub rak' : 'Tambah tempat', n + (l ? ' (' + l + ')' : '') + (induk ? ' di bawah ' + tempatLabel_(induk) : ''), r.oleh);
+  sheet_('Tempat').appendRow([id, n, l, '', induk, induk ? '' : jn]);
+  log_(id, induk ? 'Tambah sub rak' : 'Tambah tempat', n + (induk ? '' : ' [' + jn + ']') + (l ? ' (' + l + ')' : '') + (induk ? ' di bawah ' + tempatLabel_(induk) : ''), r.oleh);
   return { ok: true, id: id };
 }
 function editTempat_(r) {
-  var f = findRow_('Tempat', clean_(r.id));
+  var f = findTempat_(clean_(r.id));
   if (!f) return err_('Tempat tidak ditemukan.');
   var n = r.nama !== undefined ? clean_(r.nama) : clean_(f.row[1]), l = r.lokasi !== undefined ? clean_(r.lokasi) : clean_(f.row[2]);
   if (!n) return err_('Nama tempat wajib diisi.');
   if (n.length > 60 || l.length > 60) return err_('Nama terlalu panjang.');
-  var id = str_(f.row[0]), induk = clean_(f.row[4]);
+  var id = str_(f.row[0]), induk = clean_(f.row[4]), jnOld = jenisTempat_(f.row), jn = induk ? '' : (r.jenis !== undefined ? clean_(r.jenis) : jnOld);
+  if (!induk && JENIS_TEMPAT.indexOf(jn) < 0) return err_('Pilih jenis: Rak, Toolbox, atau Lainnya.');
+  if (jn === 'Toolbox' && jnOld !== 'Toolbox') {
+    var subIds = filled_('Tempat').filter(function (x) { return clean_(x[4]) === id; }).map(function (x) { return str_(x[0]); });
+    var isi = filled_('Unit').filter(function (x) { return subIds.indexOf(clean_(x[4])) >= 0; }).length + filled_('Material').filter(function (x) { return subIds.indexOf(clean_(x[7])) >= 0; }).length;
+    if (isi) return err_('Masih ada ' + isi + ' mesin/material di sub rak. Toolbox tidak punya sub rak. Pindahkan dulu.');
+  }
   var dup = filled_('Tempat').some(function (x) { return str_(x[0]) !== id && same_(x[1], n) && str_(x[3]).toLowerCase() !== 'nonaktif' && clean_(x[4]) === induk; });
   if (dup) return err_('Tempat bernama ' + n + ' sudah ada.');
   var diffs = [];
   if (n !== clean_(f.row[1])) diffs.push('Nama: ' + clean_(f.row[1]) + ' > ' + n);
   if (l !== clean_(f.row[2])) diffs.push('Lokasi: ' + (clean_(f.row[2]) || '(kosong)') + ' > ' + (l || '(kosong)'));
+  if (jn !== jnOld) diffs.push('Jenis: ' + jnOld + ' > ' + jn);
   if (!diffs.length) return { ok: true, changed: 0, id: id };
   sheet_('Tempat').getRange(f.i + 2, 2, 1, 2).setValues([[n, l]]);
+  if (jn !== jnOld) sheet_('Tempat').getRange(f.i + 2, 6, 1, 1).setValues([[jn]]);
   log_(id, 'Ubah tempat', diffs.join('; '), r.oleh);
   return { ok: true, changed: diffs.length, id: id };
 }
 function statusTempat_(r, off) {
-  var id = clean_(r.id), f = findRow_('Tempat', id);
+  var id = clean_(r.id), f = findTempat_(id);
   if (!f) return err_('Tempat tidak ditemukan.');
   if (off) {
     var nu = filled_('Unit').filter(function (x) { return clean_(x[4]) === id && str_(x[9]).toLowerCase() !== 'nonaktif'; }).length;
     var nm = filled_('Material').filter(function (x) { return clean_(x[7]) === id && str_(x[8]).toLowerCase() !== 'nonaktif'; }).length;
     if (nu || nm) return err_('Masih ada ' + nu + ' mesin dan ' + nm + ' material di tempat ini. Pindahkan dulu.');
-    var nSub = filled_('Tempat').filter(function (x) { return clean_(x[4]) === id && str_(x[3]).toLowerCase() !== 'nonaktif'; }).length;
-    if (nSub) return err_('Masih ada ' + nSub + ' sub rak di dalamnya. Nonaktifkan sub rak dulu.');
+    var subRows = [];
+    rows_('Tempat').forEach(function (x, k) { if (str_(x[0]) !== '' && clean_(x[4]) === id && str_(x[3]).toLowerCase() !== 'nonaktif') subRows.push({ k: k, id: str_(x[0]) }); });
+    if (subRows.length && jenisTempat_(f.row) === 'Toolbox') {
+      // Sub rak lama di toolbox tidak terlihat di aplikasi: ikut dinonaktifkan jika kosong.
+      var sids = subRows.map(function (x) { return x.id; });
+      var isi = filled_('Unit').filter(function (x) { return sids.indexOf(clean_(x[4])) >= 0; }).length + filled_('Material').filter(function (x) { return sids.indexOf(clean_(x[7])) >= 0; }).length;
+      if (isi) return err_('Masih ada ' + isi + ' mesin/material di sub rak lama toolbox ini. Pindahkan dulu.');
+      subRows.forEach(function (x) { sheet_('Tempat').getRange(x.k + 2, 4, 1, 1).setValues([['Nonaktif']]); });
+    } else if (subRows.length) return err_('Masih ada ' + subRows.length + ' sub rak di dalamnya. Nonaktifkan sub rak dulu.');
   }
   sheet_('Tempat').getRange(f.i + 2, 4, 1, 1).setValues([[off ? 'Nonaktif' : '']]);
   log_(id, off ? 'Nonaktifkan tempat' : 'Aktifkan tempat', clean_(f.row[1]), r.oleh);
   return { ok: true, id: id };
+}
+// Hapus permanen satu tempat NONAKTIF, ditunjuk per baris (bukan per ID, karena ada ID kembar di sheet).
+// Hanya jika kosong: tidak ada mesin (aktif maupun nonaktif) atau material di tempat ini dan sub raknya.
+// Sub rak ikut dihapus, kecuali jika ada baris aktif lain dengan ID sama: sub rak itu milik tempat aktif tersebut.
+function hapusTempat_(r) {
+  var id = clean_(r.id), baris = Number(r.baris), rows = rows_('Tempat'), i = baris - 2;
+  if (!id || !(i >= 0 && i < rows.length)) return err_('Tempat tidak ditemukan. Muat ulang data.');
+  var row = rows[i];
+  if (str_(row[0]) !== id || (r.nama !== undefined && clean_(row[1]) !== clean_(r.nama))) return err_('Data tempat sudah berubah. Muat ulang data lalu coba lagi.');
+  if (str_(row[3]).toLowerCase() !== 'nonaktif') return err_('Hanya tempat nonaktif yang bisa dihapus. Nonaktifkan dulu.');
+  var kembar = [];
+  rows.forEach(function (x, k) { if (k !== i && str_(x[0]) === id) kembar.push(k); });
+  var kembarAktif = kembar.some(function (k) { return str_(rows[k][3]).toLowerCase() !== 'nonaktif'; });
+  if (kembar.length && !kembarAktif) return err_('Ada ' + (kembar.length + 1) + ' baris nonaktif dengan kode ' + id + '. Rapikan di Sheet dulu.');
+  var hapus = [i], subN = 0, catatan = '';
+  if (kembarAktif) {
+    // Mesin/material dengan kode ini milik tempat aktif yang kodenya sama. Hanya baris ini yang dihapus.
+    catatan = '; kode ' + id + ' juga dipakai tempat aktif lain, sub rak dan isinya tidak disentuh';
+  } else {
+    var ids = [id];
+    if (!clean_(row[4])) rows.forEach(function (x, k) { if (str_(x[0]) !== '' && clean_(x[4]) === id) { hapus.push(k); ids.push(str_(x[0])); subN++; } });
+    var nu = filled_('Unit').filter(function (x) { return ids.indexOf(clean_(x[4])) >= 0; }).length;
+    var nm = filled_('Material').filter(function (x) { return ids.indexOf(clean_(x[7])) >= 0; }).length;
+    if (nu || nm) return err_('Tidak bisa dihapus. Masih ada ' + nu + ' mesin dan ' + nm + ' material (termasuk nonaktif) di tempat ini atau sub raknya.');
+  }
+  var sh = sheet_('Tempat');
+  hapus.sort(function (a, b) { return b - a; }).forEach(function (k) { sh.deleteRow(k + 2); });
+  log_(id, 'Hapus tempat', clean_(row[1]) + (jenisTempat_(row) ? ' [' + jenisTempat_(row) + ']' : '') + ', baris ' + baris + (subN ? ', ' + subN + ' sub rak ikut dihapus' : '') + catatan, r.oleh);
+  return { ok: true, id: id, sub: subN };
 }
 // Pindahkan mesin dan/atau material ke satu tempat (tempat kosong = lepas dari tempat). Satu mesin hanya punya satu tempat.
 function setTempat_(r) {

@@ -610,3 +610,9 @@ body.pinned .top .in:has(+ .prog){max-width:none}
 .trow .nm small.muted{font-weight:400; font-size:13px}
 .dpane .tbl td,.dpane .tbl th{white-space:nowrap}
 .dpane .tbl td:nth-child(3){white-space:normal}
+/* Penyimpanan per jenis */
+.kseg.jseg{grid-template-columns:repeat(3,1fr)}
+.offrow{display:flex; align-items:center; gap:8px}
+.offrow .jcard{flex:1; min-width:0}
+.offrow .jcard[disabled]{opacity:.75}
+#toff{padding-bottom:72px}
