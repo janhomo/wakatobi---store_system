@@ -1017,27 +1017,32 @@ function migrasiSubRak10_() {
 }
 // Jenis tempat induk: Rak, Toolbox, atau Lainnya. Kosong = Rak (tempat lama). Sub rak tidak punya jenis.
 var JENIS_TEMPAT = ['Rak', 'Toolbox', 'Lainnya'];
+function tebakJenis_(nama) { nama = clean_(nama); return /toolbox/i.test(nama) ? 'Toolbox' : /^rak\b/i.test(nama) ? 'Rak' : 'Lainnya'; }
 function jenisTempat_(r) {
   if (clean_(r[4])) return '';
   var j = clean_(r[5]);
   for (var i = 0; i < JENIS_TEMPAT.length; i++) if (same_(j, JENIS_TEMPAT[i])) return JENIS_TEMPAT[i];
-  return 'Rak';
+  return tebakJenis_(r[1]);
 }
-// Sekali saja: tambah kolom Jenis di tab Tempat dan isi tempat induk yang masih kosong.
+// Isi kolom Jenis (F) di tab Tempat untuk tempat induk yang masih kosong. Aman dijalankan berulang:
+// dicek setiap bootstrap, bukan hanya sekali, karena setup() juga menulis judul kolom "Jenis" lebih dulu.
 // Nama berisi "toolbox" = Toolbox, nama diawali "Rak" = Rak, lainnya (mis. Gudang Karpenter) = Lainnya.
 function pastikanJenisTempat_() {
   var sh = sheet_('Tempat');
-  if (!sh || str_(sh.getRange(1, 6, 1, 1).getValues()[0][0]) === 'Jenis') return 0;
-  sh.getRange(1, 6, 1, 1).setValues([['Jenis']]).setFontWeight('bold').setBackground('#1F5F8B').setFontColor('#FFFFFF');
-  sh.getRange('F:F').setNumberFormat('@');
-  var rows = rows_('Tempat'), n = 0;
-  for (var i = 0; i < rows.length; i++) {
-    var r = rows[i];
-    if (str_(r[0]) === '' || clean_(r[4]) || clean_(r[5])) continue;
-    var nm = clean_(r[1]), j = /toolbox/i.test(nm) ? 'Toolbox' : /^rak\b/i.test(nm) ? 'Rak' : 'Lainnya';
-    sh.getRange(i + 2, 6, 1, 1).setValues([[j]]); n++;
+  if (!sh) return 0;
+  if (str_(sh.getRange(1, 6, 1, 1).getValues()[0][0]) !== 'Jenis') {
+    sh.getRange(1, 6, 1, 1).setValues([['Jenis']]).setFontWeight('bold').setBackground('#1F5F8B').setFontColor('#FFFFFF');
   }
-  if (n) log_('', 'Jenis tempat otomatis', n + ' tempat diberi Jenis (Rak/Toolbox/Lainnya)', 'Sistem');
+  var rows = rows_('Tempat'), n = 0;
+  if (!rows.length) return 0;
+  var col = rows.map(function (r) {
+    if (str_(r[0]) === '' || clean_(r[4]) || clean_(r[5])) return [r[5]];
+    n++;
+    return [tebakJenis_(r[1])];
+  });
+  if (!n) return 0;
+  sh.getRange(2, 6, col.length, 1).setNumberFormat('@').setValues(col);
+  log_('', 'Jenis tempat otomatis', n + ' tempat diberi Jenis (Rak/Toolbox/Lainnya)', 'Sistem');
   return n;
 }
 // Cari tempat per ID. Ada ID kembar di sheet (contoh LOK-002 nonaktif dan LOK-002 aktif): pilih baris yang aktif.
