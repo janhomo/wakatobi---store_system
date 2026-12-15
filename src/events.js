@@ -82,6 +82,7 @@ document.addEventListener('click', async e => {
   switch (a) {
     /* navigasi */
     case 'menu': openDrawer(); break;
+    case 'mtoggle': S.menuOff = !S.menuOff; lsSet('qrg.menuoff', S.menuOff); document.body.classList.toggle('menuoff', S.menuOff); renderChrome(); break;
     case 'dclose': closeTop(); break;
     case 'dgo': go(t.dataset.view, { root: true }); break;
     case 'root': if (S.view === t.dataset.view) window.scrollTo(0, 0); else go(t.dataset.view, { root: true }); break;
@@ -431,6 +432,8 @@ window.addEventListener('online', () => { flush(); loadAll(true); });
 /* ---------- layar lebar: menu samping tetap terlihat ---------- */
 function applyPinned(init) {
   S.pinned = isWide(); document.body.classList.toggle('pinned', S.pinned);
+  if (S.menuOff === undefined) S.menuOff = !!lsGet('qrg.menuoff', false);
+  document.body.classList.toggle('menuoff', S.pinned && S.menuOff);
   const d = $('#drawer');
   if (S.pinned) { if (S.ov.includes('drawer')) S.ov.splice(S.ov.indexOf('drawer'), 1); renderDrawer(); d.hidden = false; }
   else if (!S.ov.includes('drawer')) d.hidden = true;

@@ -35,7 +35,8 @@ function hdrInfo() {
 }
 function renderChrome() {
   const h = hdrInfo(), hdr = $('#hdr'); if (!hdr) return;
-  hdr.innerHTML = (h.root ? '<button class="hbtn" data-action="menu" aria-label="Buka menu">' + ic('menu', 26) + '</button>' : '<button class="hbtn" data-action="back" aria-label="Kembali">' + ic('back', 26) + '</button>') +
+  const mt = isWide() ? '<button class="hbtn mtog" data-action="mtoggle" aria-expanded="' + !S.menuOff + '" aria-label="' + (S.menuOff ? 'Tampilkan menu' : 'Sembunyikan menu') + '" title="' + (S.menuOff ? 'Tampilkan menu' : 'Sembunyikan menu') + '">' + ic('menu', 26) + '</button>' : '';
+  hdr.innerHTML = mt + (h.root ? '<button class="hbtn" data-action="menu" aria-label="Buka menu">' + ic('menu', 26) + '</button>' : '<button class="hbtn" data-action="back" aria-label="Kembali">' + ic('back', 26) + '</button>') +
     '<div class="htitle"><b>' + esc(h.title) + '</b><small>' + esc(h.sub || '') + '</small></div>' +
     (h.right ? '<button class="hbtn' + (h.right.t ? ' txt' : '') + '" data-action="' + h.right.a + '"' + (h.right.k ? ' data-k="' + esc(h.right.k) + '"' : '') + ' aria-label="' + esc(h.right.l) + '">' + ic(h.right.i, 24) + (h.right.t ? '<span>' + esc(h.right.t) + '</span>' : '') + '</button>' : '');
   const showNav = ['mesin', 'nama', 'jenis', 'hari', 'tempatlist', 'material'].includes(S.view);
