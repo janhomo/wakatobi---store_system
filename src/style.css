@@ -462,11 +462,15 @@ textarea.field.tall{min-height:160px}
 .mrow2{width:100%; display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; background:var(--surface); border:1px solid var(--line); text-align:left}
 .mrow2:hover{border-color:var(--accent)}
 .mrow2 .nm{min-width:0; flex-grow:1}
-.mrow2 .nm b{display:block; font-size:17px; font-weight:600; overflow-wrap:anywhere}
+.mrow2 .nm b{display:block; font-size:17px; font-weight:600; overflow-wrap:break-word}
 .mrow2 .nm small{display:block; font-size:13px; color:var(--muted)}
 .mrow2 .pills{margin-top:4px}
 .mrowwrap{display:flex; gap:8px; align-items:stretch}
-.mrowwrap .mrow2.hasriw{flex:1}
+.mrowwrap .mrow2.hasriw{flex:1; min-width:0}
+/* Penyimpanan: 4 chip selalu terlihat, pindah ke baris kedua di HP sempit (tidak perlu digeser) */
+#tchips{flex-wrap:wrap; overflow-x:visible}
+/* HP sangat sempit (<=360px): ikon material disembunyikan supaya nama dan tombol Riwayat muat */
+@media (max-width:360px){ .mrow2 > .thumb.ico{display:none} .mrow2{gap:8px} .mrowwrap{gap:6px} .mriw{width:56px} }
 .mriw{flex-shrink:0; width:64px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border-radius:12px; border:1px solid var(--line); background:var(--surface); color:var(--accent)}
 .mriw small{font-size:11px; font-weight:600}
 .mriw:hover{border-color:var(--accent)}

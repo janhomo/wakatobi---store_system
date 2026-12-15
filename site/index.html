@@ -475,11 +475,15 @@ textarea.field.tall{min-height:160px}
 .mrow2{width:100%; display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; background:var(--surface); border:1px solid var(--line); text-align:left}
 .mrow2:hover{border-color:var(--accent)}
 .mrow2 .nm{min-width:0; flex-grow:1}
-.mrow2 .nm b{display:block; font-size:17px; font-weight:600; overflow-wrap:anywhere}
+.mrow2 .nm b{display:block; font-size:17px; font-weight:600; overflow-wrap:break-word}
 .mrow2 .nm small{display:block; font-size:13px; color:var(--muted)}
 .mrow2 .pills{margin-top:4px}
 .mrowwrap{display:flex; gap:8px; align-items:stretch}
-.mrowwrap .mrow2.hasriw{flex:1}
+.mrowwrap .mrow2.hasriw{flex:1; min-width:0}
+/* Penyimpanan: 4 chip selalu terlihat, pindah ke baris kedua di HP sempit (tidak perlu digeser) */
+#tchips{flex-wrap:wrap; overflow-x:visible}
+/* HP sangat sempit (<=360px): ikon material disembunyikan supaya nama dan tombol Riwayat muat */
+@media (max-width:360px){ .mrow2 > .thumb.ico{display:none} .mrow2{gap:8px} .mrowwrap{gap:6px} .mriw{width:56px} }
 .mriw{flex-shrink:0; width:64px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border-radius:12px; border:1px solid var(--line); background:var(--surface); color:var(--accent)}
 .mriw small{font-size:11px; font-weight:600}
 .mriw:hover{border-color:var(--accent)}
@@ -1236,7 +1240,7 @@ const merekList = () => {
 const LANG = { cur: (() => { const v = lsGet('qrg.lang', 'id'); return v === 'en' ? 'en' : 'id'; })() };
 const isEN = () => LANG.cur === 'en';
 const DICT_EN = {
-  'Mesin': 'Machines', 'Mesin/Alat': 'Machines/Tools', 'Mesin/Alat baru': 'New machine/tool', 'Penyimpanan': 'Storage', 'Material': 'Material', 'Hari Ini': 'Today',
+  'Mesin': 'Machines', 'Mesin/Alat': 'Machines/Tools', 'Mesin/Alat baru': 'New machine/tool', 'Baru': 'New', 'Penyimpanan': 'Storage', 'Material': 'Material', 'Hari Ini': 'Today',
   'Riwayat per tanggal': 'History by date', 'Scan QR': 'Scan QR', 'Saran': 'Suggestions', 'Merek': 'Brand',
   'Pekerja': 'Workers', 'Impor Excel': 'Import Excel', 'Impor isi rak': 'Import rack contents',
   'Log perubahan': 'Change log', 'Cetak label QR': 'Print QR labels', 'Dasbor': 'Dashboard',
@@ -1468,7 +1472,7 @@ function setLang(l) {
 function hdrInfo() {
   const j = J[curJid()];
   switch (S.view) {
-    case 'mesin': return { root: 1, title: 'Mesin/Alat', sub: S.loaded ? nameGroups().size + ' mesin · ' + S.units.filter(u => !u.off).length + ' unit' : 'Memuat…', right: S.loaded && !isWide() ? { a: 'tambah', i: 'plus', l: 'Mesin/Alat baru', t: 'Mesin/Alat baru' } : null };
+    case 'mesin': return { root: 1, title: 'Mesin/Alat', sub: S.loaded ? nameGroups().size + ' mesin · ' + S.units.filter(u => !u.off).length + ' unit' : 'Memuat…', right: S.loaded && !isWide() ? { a: 'tambah', i: 'plus', l: 'Mesin/Alat baru', t: 'Baru' } : null };
     case 'dasbor': return { root: 1, title: 'Dasbor', sub: 'Baca saja · ' + fmtDate(today()) };
     case 'fotoimpor': return { root: 1, title: 'Impor foto massal', sub: 'Satu foto per jenis mesin' };
     case 'imporrak': return { root: 1, title: 'Impor isi rak', sub: 'Isi tempat sekaligus dari Excel' };
@@ -2347,7 +2351,7 @@ function viewDasbor() {
   const akt = aktivitasTerbaru(8);
   const aktRows = akt.map(x => x.tipe === 'ambil'
     ? drow(x.e.nama + ' mengambil', (U[x.e.kode] ? jenisOf(U[x.e.kode]).n : x.e.mesin) + (x.e.kode ? ' · ' + x.e.kode : '') + ' · ' + fmtDT(x.e.ts), '', 'info', U[x.e.kode] ? U[x.e.kode].j : '')
-    : drow(x.e.nama + ' mengembalikan', (U[x.e.kode] ? jenisOf(U[x.e.kode]).n : x.e.mesin) + (x.e.kode ? ' · ' + x.e.kode : '') + ' · ' + fmtDT(x.e.kembali), x.e.kondisi && x.e.kondisi !== 'Normal' ? x.e.kondisi : '', 'bad', U[x.e.kode] ? U[x.e.kode].j : ''));
+    : drow(x.e.nama + ' mengembalikan', (U[x.e.kode] ? jenisOf(U[x.e.kode]).n : x.e.mesin) + (x.e.kode ? ' · ' + x.e.kode : '') + ' · ' + fmtDT(x.e.kembali), x.e.kondisi && !/^(baik|normal)$/i.test(x.e.kondisi) ? x.e.kondisi : '', 'bad', U[x.e.kode] ? U[x.e.kode].j : ''));
   return '<p class="note info" style="margin-bottom:10px">Dasbor baca saja. Data sama dengan Sheet, diperbarui otomatis tiap kali dibuka. Tekan kotak untuk lihat daftarnya.</p>' +
     '<div class="statstrip">' +
     schip('unit', d.act.length, 'Total unit', 'info', false) +

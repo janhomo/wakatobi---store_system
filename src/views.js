@@ -2,7 +2,7 @@
 function hdrInfo() {
   const j = J[curJid()];
   switch (S.view) {
-    case 'mesin': return { root: 1, title: 'Mesin/Alat', sub: S.loaded ? nameGroups().size + ' mesin · ' + S.units.filter(u => !u.off).length + ' unit' : 'Memuat…', right: S.loaded && !isWide() ? { a: 'tambah', i: 'plus', l: 'Mesin/Alat baru', t: 'Mesin/Alat baru' } : null };
+    case 'mesin': return { root: 1, title: 'Mesin/Alat', sub: S.loaded ? nameGroups().size + ' mesin · ' + S.units.filter(u => !u.off).length + ' unit' : 'Memuat…', right: S.loaded && !isWide() ? { a: 'tambah', i: 'plus', l: 'Mesin/Alat baru', t: 'Baru' } : null };
     case 'dasbor': return { root: 1, title: 'Dasbor', sub: 'Baca saja · ' + fmtDate(today()) };
     case 'fotoimpor': return { root: 1, title: 'Impor foto massal', sub: 'Satu foto per jenis mesin' };
     case 'imporrak': return { root: 1, title: 'Impor isi rak', sub: 'Isi tempat sekaligus dari Excel' };
