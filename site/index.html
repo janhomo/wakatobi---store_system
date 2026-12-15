@@ -549,6 +549,17 @@ body.pinned #drawer aside{width:264px; box-shadow:none; border-right:1px solid v
 body.pinned .hbtn[data-action="menu"]{display:none}
 body.pinned .top .in{max-width:1180px; padding-left:16px}
 body.pinned .wrap{max-width:1180px}
+body.pinned .wrap{padding-bottom:24px}
+body.pinned:has(.fab:not([hidden])) .wrap{padding-bottom:96px}
+/* layar lebar: menu bisa dilipat (tombol di kiri header, pilihan diingat) */
+.hbtn.mtog{display:none}
+body.pinned .hbtn.mtog{display:flex}
+body.pinned{transition:padding-left .2s ease}
+body.pinned #drawer{transition:transform .2s ease}
+body.pinned.menuoff{padding-left:0}
+body.pinned.menuoff #drawer{transform:translateX(-100%); visibility:hidden; transition:transform .2s ease, visibility 0s .2s}
+body.pinned.menuoff .pbar{left:0}
+body.pinned.menuoff .top .in{max-width:none}
 body.pinned .bnav{display:none}
 body.pinned .fab{right:24px; bottom:24px}
 body.pinned .pbar{left:264px}
@@ -601,7 +612,7 @@ button.loading{opacity:.75; cursor:progress}
 .lhead b{font-family:var(--f-display); font-size:24px; text-transform:uppercase; letter-spacing:.03em}
 .lhead .btn{padding:0 14px}
 .split{display:grid; grid-template-columns:370px minmax(0,1fr); gap:18px; align-items:start}
-.lcol{position:sticky; top:84px; max-height:calc(100vh - 100px); overflow:auto; padding-right:4px}
+.lcol{position:sticky; top:76px; max-height:calc(100vh - 92px); overflow:auto; padding-right:4px}
 .dpane{min-width:0}
 .dhead{display:flex; gap:14px; align-items:center; margin-bottom:12px; flex-wrap:wrap}
 .dhead .dt{flex:1; min-width:200px}
@@ -1478,7 +1489,8 @@ function hdrInfo() {
 }
 function renderChrome() {
   const h = hdrInfo(), hdr = $('#hdr'); if (!hdr) return;
-  hdr.innerHTML = (h.root ? '<button class="hbtn" data-action="menu" aria-label="Buka menu">' + ic('menu', 26) + '</button>' : '<button class="hbtn" data-action="back" aria-label="Kembali">' + ic('back', 26) + '</button>') +
+  const mt = isWide() ? '<button class="hbtn mtog" data-action="mtoggle" aria-expanded="' + !S.menuOff + '" aria-label="' + (S.menuOff ? 'Tampilkan menu' : 'Sembunyikan menu') + '" title="' + (S.menuOff ? 'Tampilkan menu' : 'Sembunyikan menu') + '">' + ic('menu', 26) + '</button>' : '';
+  hdr.innerHTML = mt + (h.root ? '<button class="hbtn" data-action="menu" aria-label="Buka menu">' + ic('menu', 26) + '</button>' : '<button class="hbtn" data-action="back" aria-label="Kembali">' + ic('back', 26) + '</button>') +
     '<div class="htitle"><b>' + esc(h.title) + '</b><small>' + esc(h.sub || '') + '</small></div>' +
     (h.right ? '<button class="hbtn' + (h.right.t ? ' txt' : '') + '" data-action="' + h.right.a + '"' + (h.right.k ? ' data-k="' + esc(h.right.k) + '"' : '') + ' aria-label="' + esc(h.right.l) + '">' + ic(h.right.i, 24) + (h.right.t ? '<span>' + esc(h.right.t) + '</span>' : '') + '</button>' : '');
   const showNav = ['mesin', 'nama', 'jenis', 'hari', 'tempatlist', 'material'].includes(S.view);
@@ -3882,6 +3894,7 @@ document.addEventListener('click', async e => {
   switch (a) {
     /* navigasi */
     case 'menu': openDrawer(); break;
+    case 'mtoggle': S.menuOff = !S.menuOff; lsSet('qrg.menuoff', S.menuOff); document.body.classList.toggle('menuoff', S.menuOff); renderChrome(); break;
     case 'dclose': closeTop(); break;
     case 'dgo': go(t.dataset.view, { root: true }); break;
     case 'root': if (S.view === t.dataset.view) window.scrollTo(0, 0); else go(t.dataset.view, { root: true }); break;
@@ -4231,6 +4244,8 @@ window.addEventListener('online', () => { flush(); loadAll(true); });
 /* ---------- layar lebar: menu samping tetap terlihat ---------- */
 function applyPinned(init) {
   S.pinned = isWide(); document.body.classList.toggle('pinned', S.pinned);
+  if (S.menuOff === undefined) S.menuOff = !!lsGet('qrg.menuoff', false);
+  document.body.classList.toggle('menuoff', S.pinned && S.menuOff);
   const d = $('#drawer');
   if (S.pinned) { if (S.ov.includes('drawer')) S.ov.splice(S.ov.indexOf('drawer'), 1); renderDrawer(); d.hidden = false; }
   else if (!S.ov.includes('drawer')) d.hidden = true;

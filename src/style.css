@@ -536,6 +536,17 @@ body.pinned #drawer aside{width:264px; box-shadow:none; border-right:1px solid v
 body.pinned .hbtn[data-action="menu"]{display:none}
 body.pinned .top .in{max-width:1180px; padding-left:16px}
 body.pinned .wrap{max-width:1180px}
+body.pinned .wrap{padding-bottom:24px}
+body.pinned:has(.fab:not([hidden])) .wrap{padding-bottom:96px}
+/* layar lebar: menu bisa dilipat (tombol di kiri header, pilihan diingat) */
+.hbtn.mtog{display:none}
+body.pinned .hbtn.mtog{display:flex}
+body.pinned{transition:padding-left .2s ease}
+body.pinned #drawer{transition:transform .2s ease}
+body.pinned.menuoff{padding-left:0}
+body.pinned.menuoff #drawer{transform:translateX(-100%); visibility:hidden; transition:transform .2s ease, visibility 0s .2s}
+body.pinned.menuoff .pbar{left:0}
+body.pinned.menuoff .top .in{max-width:none}
 body.pinned .bnav{display:none}
 body.pinned .fab{right:24px; bottom:24px}
 body.pinned .pbar{left:264px}
@@ -588,7 +599,7 @@ button.loading{opacity:.75; cursor:progress}
 .lhead b{font-family:var(--f-display); font-size:24px; text-transform:uppercase; letter-spacing:.03em}
 .lhead .btn{padding:0 14px}
 .split{display:grid; grid-template-columns:370px minmax(0,1fr); gap:18px; align-items:start}
-.lcol{position:sticky; top:84px; max-height:calc(100vh - 100px); overflow:auto; padding-right:4px}
+.lcol{position:sticky; top:76px; max-height:calc(100vh - 92px); overflow:auto; padding-right:4px}
 .dpane{min-width:0}
 .dhead{display:flex; gap:14px; align-items:center; margin-bottom:12px; flex-wrap:wrap}
 .dhead .dt{flex:1; min-width:200px}
