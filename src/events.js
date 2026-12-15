@@ -82,6 +82,7 @@ document.addEventListener('click', async e => {
   switch (a) {
     /* navigasi */
     case 'menu': openDrawer(); break;
+    case 'mtoggle': S.menuOff = !S.menuOff; lsSet('qrg.menuoff', S.menuOff); document.body.classList.toggle('menuoff', S.menuOff); renderChrome(); break;
     case 'dclose': closeTop(); break;
     case 'dgo': go(t.dataset.view, { root: true }); break;
     case 'root': if (S.view === t.dataset.view) window.scrollTo(0, 0); else go(t.dataset.view, { root: true }); break;
@@ -160,6 +161,14 @@ document.addEventListener('click', async e => {
     case 'tempatoff': callEdit('nonaktifTempat', { id: t.dataset.id }, 'Tempat dinonaktifkan.', () => go('tempatlist', { root: true })); break;
     case 'tempataktif': callEdit('aktifTempat', { id: t.dataset.id }, 'Tempat diaktifkan kembali.', () => render()); break;
     case 'toggleoff': S.showOffT = !S.showOffT; renderTempatList(); break;
+    case 'tjenis': S.tjn = t.dataset.f; renderTempatList(); break;
+    case 'tempathapus': {
+      const r = Number(t.dataset.r), key = 'tdel:' + r;
+      if (S.confirmDel === key) { S.confirmDel = null; tempatHapusMulai(r); }
+      else { S.confirmDel = key; if (S.view === 'tempat') render(); else renderTempatList(); setTimeout(() => { if (S.confirmDel === key) { S.confirmDel = null; if (S.view === 'tempat') render(); else if (S.view === 'tempatlist') renderTempatList(); } }, 4000); }
+      break;
+    }
+    case 'jpick': t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === t))); break;
     case 'tambahke': go('tambahtempat', { tid: t.dataset.id, form: { tab: t.dataset.tab || 'mesin', q: '', filt: 'belum', sel: [], selM: [] } }); break;
     case 'atab': if (S.form) { S.form.tab = t.dataset.t; S.form.q = ''; S.form.filt = 'belum'; $('#app').innerHTML = viewTambahTempat(); renderTambahTempat(); } break;
     case 'afilt': if (S.form) { S.form.filt = t.dataset.f; renderTambahTempat(); } break;
@@ -431,6 +440,8 @@ window.addEventListener('online', () => { flush(); loadAll(true); });
 /* ---------- layar lebar: menu samping tetap terlihat ---------- */
 function applyPinned(init) {
   S.pinned = isWide(); document.body.classList.toggle('pinned', S.pinned);
+  if (S.menuOff === undefined) S.menuOff = !!lsGet('qrg.menuoff', false);
+  document.body.classList.toggle('menuoff', S.pinned && S.menuOff);
   const d = $('#drawer');
   if (S.pinned) { if (S.ov.includes('drawer')) S.ov.splice(S.ov.indexOf('drawer'), 1); renderDrawer(); d.hidden = false; }
   else if (!S.ov.includes('drawer')) d.hidden = true;

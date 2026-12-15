@@ -55,7 +55,7 @@ function viewDasbor() {
   const akt = aktivitasTerbaru(8);
   const aktRows = akt.map(x => x.tipe === 'ambil'
     ? drow(x.e.nama + ' mengambil', (U[x.e.kode] ? jenisOf(U[x.e.kode]).n : x.e.mesin) + (x.e.kode ? ' · ' + x.e.kode : '') + ' · ' + fmtDT(x.e.ts), '', 'info', U[x.e.kode] ? U[x.e.kode].j : '')
-    : drow(x.e.nama + ' mengembalikan', (U[x.e.kode] ? jenisOf(U[x.e.kode]).n : x.e.mesin) + (x.e.kode ? ' · ' + x.e.kode : '') + ' · ' + fmtDT(x.e.kembali), x.e.kondisi && x.e.kondisi !== 'Normal' ? x.e.kondisi : '', 'bad', U[x.e.kode] ? U[x.e.kode].j : ''));
+    : drow(x.e.nama + ' mengembalikan', (U[x.e.kode] ? jenisOf(U[x.e.kode]).n : x.e.mesin) + (x.e.kode ? ' · ' + x.e.kode : '') + ' · ' + fmtDT(x.e.kembali), x.e.kondisi && !/^(baik|normal)$/i.test(x.e.kondisi) ? x.e.kondisi : '', 'bad', U[x.e.kode] ? U[x.e.kode].j : ''));
   return '<p class="note info" style="margin-bottom:10px">Dasbor baca saja. Data sama dengan Sheet, diperbarui otomatis tiap kali dibuka. Tekan kotak untuk lihat daftarnya.</p>' +
     '<div class="statstrip">' +
     schip('unit', d.act.length, 'Total unit', 'info', false) +
