@@ -623,9 +623,67 @@ body.pinned .top .in:has(+ .prog){max-width:none}
 .trow .nm small.muted{font-weight:400; font-size:13px}
 .dpane .tbl td,.dpane .tbl th{white-space:nowrap}
 .dpane .tbl td:nth-child(3){white-space:normal}
+/* ---- latar foto + kaca blur gelap (semua halaman, HP dan desktop) ----
+   Foto: latar-desktop.jpg (mendatar) dan latar-hp.jpg (tegak). Matikan: hapus class "bgfoto" di <body>.
+   Teks yang langsung di atas foto memakai warna terang. Di dalam kotak (kartu, daftar, tombol) warna tema kembali. */
+body.bgfoto{
+  background:#0B0F11;
+  --kaca:rgba(255,255,255,.88); --kaca-line:rgba(255,255,255,.55);
+  --k-ink:#1B2226; --k-muted:#4A555B; --k-accent:#1F5F8B; --k-accent-ink:#FFFFFF; --k-line:#D8D7D0;
+  --gelap:rgba(11,15,17,.58); --gelap-line:rgba(255,255,255,.10);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) body.bgfoto{--kaca:rgba(28,34,38,.55); --kaca-line:rgba(255,255,255,.12);
+    --k-ink:#E7EBED; --k-muted:#9BA7AD; --k-accent:#7FB9E4; --k-accent-ink:#0D1D29; --k-line:#313A40}
+}
+:root[data-theme="dark"] body.bgfoto{--kaca:rgba(28,34,38,.55); --kaca-line:rgba(255,255,255,.12);
+  --k-ink:#E7EBED; --k-muted:#9BA7AD; --k-accent:#7FB9E4; --k-accent-ink:#0D1D29; --k-line:#313A40}
+
+body.bgfoto::before{content:""; position:fixed; inset:-12px; z-index:-2; background:#0B0F11 url(latar-hp.jpg) center 60%/cover no-repeat; filter:blur(3px)}
+body.bgfoto::after{content:""; position:fixed; inset:0; z-index:-1; background:linear-gradient(rgba(11,15,17,.55), rgba(11,15,17,.68))}
+@media (orientation: landscape){ body.bgfoto::before{background-image:url(latar-desktop.jpg); background-position:center 62%} }
+
+/* teks di atas foto */
+body.bgfoto .wrap{--ink:#F2F5F6; --muted:#C9D2D6; --accent:#9CCBEE; --accent-ink:#0D1D29; --line:rgba(255,255,255,.28); color:var(--ink)}
+body.bgfoto .wrap .h2, body.bgfoto .wrap h1, body.bgfoto .wrap h2, body.bgfoto .wrap h3{text-shadow:0 1px 3px rgba(0,0,0,.55)}
+
+/* di dalam kotak: warna tema kembali */
+body.bgfoto .wrap :is(.field,.note,.card,.kpi,.schip,.pill,.fchip,.jcard,.thumb,.hero,.ucard,.chips li,.kseg button,.codeprev,.pickrow,.mlist li,.openrow,.grp,.daterow2,.icobtn,.namebar,.kb button,.donebox,.mrow,.skrow,.heldbox,.dl,.stat3 > div,.tbox,.selrow,.mrow2,.mriw,.matbig,.slog li,.fsheet,.bigbtn,.after,.pdsec,.vlist button,.tblwrap,.tbl,.savebar,.seg button,.mcard,.btn,.ubtn,.ltable,.qrbox){
+  --ink:var(--k-ink); --muted:var(--k-muted); --accent:var(--k-accent); --accent-ink:var(--k-accent-ink); --line:var(--k-line); text-shadow:none}
+body.bgfoto .wrap :is(.field,.note.info,.card,.kpi,.schip,.jcard,.ucard,.chips li,.kseg button:not([aria-pressed="true"]),.codeprev,.pickrow,.mlist li,.openrow,.grp,.daterow2,.icobtn,.namebar.plain,.kb button:not([aria-pressed="true"]),.mrow,.skrow,.dl,.stat3 > div,.tbox,.selrow,.mrow2,.matbig,.slog li,.fsheet,.bigbtn,.pdsec,.vlist button,.tblwrap,.tbl,.seg button,.mcard:not(.add),.fchip:not([aria-pressed="true"])){color:var(--ink)}
+body.bgfoto .wrap .fchip[aria-pressed="true"]{background:#9CCBEE; color:#0D1D29; border-color:#9CCBEE}
+
+/* kotak kaca */
+body.bgfoto .wrap :is(.card,.kpi,.schip,.jcard:not(.sel),.ucard,.kseg button:not([aria-pressed="true"]),.pickrow:not([aria-pressed="true"]),.mlist li,.openrow,.grp,.daterow2,.icobtn,.mrow,.skrow,.dl,.stat3 > div,.tbox,.mrow2,.mriw,.matbig,.slog li,.pdsec,.tblwrap,.mcard:not([aria-pressed="true"]),.btn.ghost,.namebar.plain,.vlist button:not([aria-current="true"]),.bigbtn,.kb button:not([aria-pressed="true"]),.note.info){
+  background:var(--kaca); border-color:var(--kaca-line); -webkit-backdrop-filter:blur(14px) saturate(1.2); backdrop-filter:blur(14px) saturate(1.2)}
+body.bgfoto .wrap :is(.schip,.kpi){border-left-color:var(--accent)}
+body.bgfoto .wrap :is(.schip,.tbox){box-shadow:0 2px 10px rgba(0,0,0,.25)}
+body.bgfoto .wrap :is(.tbox > *,.drow,.dl .drow){border-color:var(--kaca-line)}
+body.bgfoto .wrap .tbl th{background:transparent}
+
+/* bar bawah (Ambil/Simpan) dan bar aksi: kaca gelap, teks terang */
+body.bgfoto .wrap .pbar{background:var(--gelap); border-top-color:var(--gelap-line); -webkit-backdrop-filter:blur(18px) saturate(1.2); backdrop-filter:blur(18px) saturate(1.2)}
+body.bgfoto .wrap .actionbar{background:none}
+
+/* menu samping dan navigasi bawah: kaca gelap */
+body.bgfoto #drawer aside{background:var(--gelap); -webkit-backdrop-filter:blur(18px) saturate(1.2); backdrop-filter:blur(18px) saturate(1.2); border-right:1px solid var(--gelap-line)}
+body.bgfoto #drawer .dh{background:rgba(11,15,17,.55)}
+body.bgfoto #drawer .sec{color:#AEB9BF}
+body.bgfoto #drawer .it{color:#E7EBED}
+body.bgfoto #drawer .it[aria-current="page"]{background:rgba(127,185,228,.20); color:#9CCBEE}
+body.bgfoto #drawer .it.bad{color:#FF9D93}
+body.bgfoto #drawer .foot{border-top-color:rgba(255,255,255,.12)}
+body.bgfoto .bnav{background:var(--gelap); -webkit-backdrop-filter:blur(18px) saturate(1.2); backdrop-filter:blur(18px) saturate(1.2); border-top-color:var(--gelap-line)}
+body.bgfoto .bnav a{color:#C9D2D6}
+body.bgfoto .bnav a[aria-current="page"]{color:#9CCBEE}
+body.bgfoto .scanfab{border-color:transparent}
+body.bgfoto #drawer .it .cnt, body.bgfoto .bnav .badge{background:#C0392B; color:#fff}
+body.bgfoto .bnav .badge.soft{background:#F0C468; color:#2A1D00}
+
+@media print{ body.bgfoto{background:#fff} body.bgfoto::before, body.bgfoto::after{display:none} }
 </style>
 </head>
-<body>
+<body class="bgfoto">
 <header class="top"><div class="in" id="hdr"></div><div class="prog" id="prog" hidden><i></i></div></header>
 <div class="savebar" id="savebar" hidden role="status" aria-live="polite"></div>
 <div class="syncbar" id="sync" hidden></div>
