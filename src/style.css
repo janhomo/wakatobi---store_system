@@ -354,6 +354,9 @@ details summary{cursor:pointer; min-height:44px; display:flex; align-items:cente
 @media print{
   @page{size:A4 landscape; margin:12mm}
   body>*:not(#printArea){display:none!important}
+  /* kertas: tanpa ruang menu samping (desktop) dan tanpa foto latar */
+  html,body,body.bgfoto,body.pinned{padding:0!important; margin:0!important; background:#fff!important}
+  body::before,body::after{display:none!important}
   body{padding:0; background:#fff}
   #printArea{display:block; color:#000; font-family:Arial,Helvetica,sans-serif; font-size:11pt}
   #printArea h1{font-size:16pt; margin:0 0 4px}
@@ -369,7 +372,25 @@ details summary{cursor:pointer; min-height:44px; display:flex; align-items:cente
   #printArea .pmeta{text-align:right; font-size:10pt}
   #printArea .ttdline{margin-top:14mm; border-top:1px solid #000; width:50mm}
   #printArea .psub{color:#333}
+  #printArea .ppage{break-after:page; page-break-after:always}
+  #printArea .ppage:last-child{break-after:auto; page-break-after:auto}
 }
+/* cetak bulanan pengambilan: dipakai juga di #pmeasure (ukur tinggi baris sebelum dibagi per halaman) */
+#pmeasure{position:absolute; left:-10000px; top:0; width:186mm; visibility:hidden}
+#pmeasure .pbulan,#printArea .pbulan{color:#000; font-family:Arial,Helvetica,sans-serif; font-size:9.5pt}
+#pmeasure .pbulan .phead2,#printArea .pbulan .phead2{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:3mm}
+#pmeasure .pbulan .plogo,#printArea .pbulan .plogo{height:13mm; width:auto}
+#pmeasure .pbulan .pmeta,#printArea .pbulan .pmeta{text-align:right; font-size:10pt}
+#pmeasure .pbulan .ttdline,#printArea .pbulan .ttdline{margin-top:10mm; border-top:1px solid #000; width:50mm}
+#pmeasure .pbulan h1,#printArea .pbulan h1{font-size:14pt; margin:0 0 2px}
+#pmeasure .pbulan .psub,#printArea .pbulan .psub{margin:0 0 3mm; color:#333}
+#pmeasure .pbulan table,#printArea .pbulan table{width:100%; border-collapse:collapse; table-layout:fixed}
+#pmeasure .pbulan th,#pmeasure .pbulan td,#printArea .pbulan th,#printArea .pbulan td{border:1px solid #000; padding:1.5px 5px; vertical-align:middle; text-align:left; overflow-wrap:anywhere; line-height:1.2}
+#pmeasure .pbulan th,#printArea .pbulan th{background:#eee}
+#pmeasure .pbulan tr,#printArea .pbulan tr{height:8.6mm; break-inside:avoid; page-break-inside:avoid}
+#pmeasure .pbulan thead tr,#printArea .pbulan thead tr{height:7mm}
+#pmeasure .pbulan small,#printArea .pbulan small{font-size:8pt}
+#pmeasure .pbulan .pnum,#printArea .pbulan .pnum{margin:2mm 0 0; text-align:right; font-size:9pt}
 
 /* tambahan */
 .kseg{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
@@ -462,11 +483,15 @@ textarea.field.tall{min-height:160px}
 .mrow2{width:100%; display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; background:var(--surface); border:1px solid var(--line); text-align:left}
 .mrow2:hover{border-color:var(--accent)}
 .mrow2 .nm{min-width:0; flex-grow:1}
-.mrow2 .nm b{display:block; font-size:17px; font-weight:600; overflow-wrap:anywhere}
+.mrow2 .nm b{display:block; font-size:17px; font-weight:600; overflow-wrap:break-word}
 .mrow2 .nm small{display:block; font-size:13px; color:var(--muted)}
 .mrow2 .pills{margin-top:4px}
 .mrowwrap{display:flex; gap:8px; align-items:stretch}
-.mrowwrap .mrow2.hasriw{flex:1}
+.mrowwrap .mrow2.hasriw{flex:1; min-width:0}
+/* Penyimpanan: 4 chip selalu terlihat, pindah ke baris kedua di HP sempit (tidak perlu digeser) */
+#tchips{flex-wrap:wrap; overflow-x:visible}
+/* HP sangat sempit (<=360px): ikon material disembunyikan supaya nama dan tombol Riwayat muat */
+@media (max-width:360px){ .mrow2 > .thumb.ico{display:none} .mrow2{gap:8px} .mrowwrap{gap:6px} .mriw{width:56px} }
 .mriw{flex-shrink:0; width:64px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border-radius:12px; border:1px solid var(--line); background:var(--surface); color:var(--accent)}
 .mriw small{font-size:11px; font-weight:600}
 .mriw:hover{border-color:var(--accent)}
@@ -536,6 +561,17 @@ body.pinned #drawer aside{width:264px; box-shadow:none; border-right:1px solid v
 body.pinned .hbtn[data-action="menu"]{display:none}
 body.pinned .top .in{max-width:1180px; padding-left:16px}
 body.pinned .wrap{max-width:1180px}
+body.pinned .wrap{padding-bottom:24px}
+body.pinned:has(.fab:not([hidden])) .wrap{padding-bottom:96px}
+/* layar lebar: menu bisa dilipat (tombol di kiri header, pilihan diingat) */
+.hbtn.mtog{display:none}
+body.pinned .hbtn.mtog{display:flex}
+body.pinned{transition:padding-left .2s ease}
+body.pinned #drawer{transition:transform .2s ease}
+body.pinned.menuoff{padding-left:0}
+body.pinned.menuoff #drawer{transform:translateX(-100%); visibility:hidden; transition:transform .2s ease, visibility 0s .2s}
+body.pinned.menuoff .pbar{left:0}
+body.pinned.menuoff .top .in{max-width:none}
 body.pinned .bnav{display:none}
 body.pinned .fab{right:24px; bottom:24px}
 body.pinned .pbar{left:264px}
@@ -588,7 +624,7 @@ button.loading{opacity:.75; cursor:progress}
 .lhead b{font-family:var(--f-display); font-size:24px; text-transform:uppercase; letter-spacing:.03em}
 .lhead .btn{padding:0 14px}
 .split{display:grid; grid-template-columns:370px minmax(0,1fr); gap:18px; align-items:start}
-.lcol{position:sticky; top:84px; max-height:calc(100vh - 100px); overflow:auto; padding-right:4px}
+.lcol{position:sticky; top:76px; max-height:calc(100vh - 92px); overflow:auto; padding-right:4px}
 .dpane{min-width:0}
 .dhead{display:flex; gap:14px; align-items:center; margin-bottom:12px; flex-wrap:wrap}
 .dhead .dt{flex:1; min-width:200px}
@@ -610,3 +646,9 @@ body.pinned .top .in:has(+ .prog){max-width:none}
 .trow .nm small.muted{font-weight:400; font-size:13px}
 .dpane .tbl td,.dpane .tbl th{white-space:nowrap}
 .dpane .tbl td:nth-child(3){white-space:normal}
+/* Penyimpanan per jenis */
+.kseg.jseg{grid-template-columns:repeat(3,1fr)}
+.offrow{display:flex; align-items:center; gap:8px}
+.offrow .jcard{flex:1; min-width:0}
+.offrow .jcard[disabled]{opacity:.75}
+#toff{padding-bottom:72px}
