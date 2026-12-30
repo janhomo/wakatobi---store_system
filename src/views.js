@@ -603,23 +603,50 @@ function printHeader(title, sub) {
     '<h1>' + esc(title) + '</h1><p class="psub">' + sub + '</p>';
 }
 function unitNoLabel(kode) { const u = U[kode]; return u && u.u !== '' && u.u != null ? String(u.u) : ''; }
+// Cetak bulanan: tinggi tiap baris diukur dulu (nama panjang bisa 2-3 baris), lalu baris dibagi ke halaman A4 tegak
+// sebanyak yang muat. Tidak ada batas jumlah: semua catatan bulan itu tercetak.
+const PRINT_TINGGI_MM = 273 - 8; // A4 297 mm - margin 2 x 12 mm, sisakan 8 mm cadangan untuk beda browser
+function bagiHalaman(head, thead, rows) {
+  const box = document.createElement('div');
+  box.id = 'pmeasure';
+  box.innerHTML = '<div style="height:100mm"></div><section class="pbulan">' + head + '<table>' + thead + '<tbody>' + rows.join('') + '</tbody></table><p class="pnum">Halaman 1 dari 1</p></section>';
+  document.body.appendChild(box);
+  const mm = box.firstChild.getBoundingClientRect().height / 100;
+  const sec = box.querySelector('section'), tb = box.querySelector('tbody');
+  const tinggiBaris = Array.from(tb.rows).map(r => r.getBoundingClientRect().height);
+  const tetap = sec.getBoundingClientRect().height - tb.getBoundingClientRect().height; // header + kepala tabel + nomor halaman
+  box.remove();
+  const muat = PRINT_TINGGI_MM * mm - tetap, hal = [];
+  let cur = [], h = 0;
+  rows.forEach((r, i) => {
+    if (cur.length && h + tinggiBaris[i] > muat) { hal.push(cur); cur = []; h = 0; }
+    cur.push(r); h += tinggiBaris[i];
+  });
+  hal.push(cur);
+  return hal;
+}
 async function printBulan(bulan) {
   toast('Menyiapkan cetak…');
   let list;
   try { list = (await api('pengambilanBulan', { bulan })).pengambilan || []; }
   catch (e) { toast(e.message || (e.code === 'network' ? 'Tidak ada sinyal.' : 'Gagal memuat data bulan ini.')); return; }
   list = list.slice().sort((a, b) => a.tgl === b.tgl ? byTs(a, b) : (a.tgl < b.tgl ? -1 : 1));
-  const total = list.length, cut = list.slice(0, 24);
-  const rows = cut.map(e => {
+  const rows = list.map(e => {
     const noUnit = unitNoLabel(e.kode);
     const mesinNama = e.mesin.replace(/\s*\(unit\s*\d+\)\s*$/i, ''); // No. Unit sudah ada di kolom Kode, tidak perlu diulang di sini
     return '<tr><td>' + esc(fmtShort(e.tgl)) + '</td><td>' + esc(e.nama) + (e.dept || deptOf(e.nama) ? '<br><small>' + esc(e.dept || deptOf(e.nama)) + '</small>' : '') + '</td><td>' + esc(e.kode) + (noUnit ? '<br><small>Unit ' + esc(noUnit) + '</small>' : '') + '</td><td>' + esc(mesinNama) + '</td><td>' + esc(fmtHM(e.ts)) + '</td><td>' + (e.kembali ? esc(fmtHM(e.kembali)) : '') + '</td><td>' + esc(e.kondisi || '') + '</td></tr>';
-  }).join('');
+  });
   const projek = clean(S.rwPrintProj) || 'Project';
-  $('#printArea').innerHTML = '<style>@page{size:A4 portrait; margin:12mm}</style>' +
-    printHeader('Catatan Pengambilan dan Pengembalian Mesin', esc(projek) + ' · ' + esc(labelBulanId(bulan))) +
-    '<table><thead><tr><th>Tanggal</th><th>Nama / Departemen</th><th>Kode</th><th>Mesin</th><th>Jam Ambil</th><th>Jam Kembali</th><th>Kondisi</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-    (total > 24 ? '<p class="note" style="margin-top:4mm;font-size:9pt">Menampilkan 24 dari ' + total + ' catatan bulan ini. Data lengkap tetap ada di sistem.</p>' : '');
+  const head = printHeader('Catatan Pengambilan dan Pengembalian Mesin', esc(projek) + ' · ' + esc(labelBulanId(bulan)) + ' · ' + rows.length + ' catatan');
+  const thead = '<colgroup><col style="width:12%"><col style="width:23%"><col style="width:11%"><col style="width:24%"><col style="width:8%"><col style="width:9%"><col style="width:13%"></colgroup>' +
+    '<thead><tr><th>Tanggal</th><th>Nama / Departemen</th><th>Kode</th><th>Mesin</th><th>Jam Ambil</th><th>Jam Kembali</th><th>Kondisi</th></tr></thead>';
+  const hal = bagiHalaman(head, thead, rows); // header dan kepala tabel diulang di tiap halaman
+  $('#printArea').innerHTML = '<style>@page{size:A4 portrait; margin:12mm}</style>' + hal.map((r, i) =>
+    '<section class="ppage pbulan">' + head + '<table>' + thead + '<tbody>' + (r.join('') || '<tr><td colspan="7">Tidak ada catatan bulan ini.</td></tr>') + '</tbody></table>' +
+    '<p class="pnum">Halaman ' + (i + 1) + ' dari ' + hal.length + '</p></section>').join('');
+  // tunggu logo di semua halaman siap, maksimal 3 detik
+  const siap = Promise.all(Array.from($('#printArea').querySelectorAll('img')).map(i => i.decode ? i.decode().catch(() => {}) : 0));
+  await Promise.race([siap, new Promise(r => setTimeout(r, 3000))]);
   setTimeout(() => window.print(), 50);
 }
 function exportXlsx() {
