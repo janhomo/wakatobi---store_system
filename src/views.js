@@ -26,7 +26,10 @@ function hdrInfo() {
     case 'tambah': return { title: 'Mesin baru', sub: 'Tambah unit' };
     case 'riwayat': return { root: 1, title: 'Riwayat', sub: S.rwDate ? fmtShort(S.rwDate) : 'Per tanggal' };
     case 'pekerja': return { root: 1, title: 'Pekerja', sub: S.pekerja.length + ' nama' };
-    case 'log': return { root: 1, title: 'Log perubahan', sub: 'Siapa mengubah apa' };
+    case 'log': {
+      const ada = S.logs && S.logs.list && S.logs.list.length && !S.logBersihTunggu, yakin = S.confirmDel === 'log:bersih';
+      return { root: 1, title: 'Log perubahan', sub: 'Siapa mengubah apa', right: ada ? { a: 'logbersih', i: 'trash', l: yakin ? 'Yakin? Tekan lagi untuk hapus permanen' : 'Bersihkan log', t: yakin ? 'Yakin?' : 'Bersihkan', c: yakin ? 'confirm' : '' } : null };
+    }
     case 'matriw': { const m = M[S.mrId]; return { title: m ? 'Riwayat ' + m.n : 'Riwayat Material', sub: S.mrBulan ? labelBulanId(S.mrBulan) : 'Per bulan' }; }
     case 'sampah': return { root: 1, title: 'Sampah', sub: 'Pulihkan atau hapus permanen' };
     case 'merek': return { root: 1, title: 'Merek', sub: merekList().length + ' merek' };
@@ -37,7 +40,7 @@ function renderChrome() {
   const h = hdrInfo(), hdr = $('#hdr'); if (!hdr) return;
   hdr.innerHTML = (h.root ? '<button class="hbtn" data-action="menu" aria-label="Buka menu">' + ic('menu', 26) + '</button>' : '<button class="hbtn" data-action="back" aria-label="Kembali">' + ic('back', 26) + '</button>') +
     '<div class="htitle"><b>' + esc(h.title) + '</b><small>' + esc(h.sub || '') + '</small></div>' +
-    (h.right ? '<button class="hbtn' + (h.right.t ? ' txt' : '') + '" data-action="' + h.right.a + '"' + (h.right.k ? ' data-k="' + esc(h.right.k) + '"' : '') + ' aria-label="' + esc(h.right.l) + '">' + ic(h.right.i, 24) + (h.right.t ? '<span>' + esc(h.right.t) + '</span>' : '') + '</button>' : '');
+    (h.right ? '<button class="hbtn' + (h.right.t ? ' txt' : '') + (h.right.c ? ' ' + h.right.c : '') + '" data-action="' + h.right.a + '"' + (h.right.k ? ' data-k="' + esc(h.right.k) + '"' : '') + ' aria-label="' + esc(h.right.l) + '">' + ic(h.right.i, 24) + (h.right.t ? '<span>' + esc(h.right.t) + '</span>' : '') + '</button>' : '');
   const showNav = ['mesin', 'nama', 'jenis', 'hari', 'tempatlist', 'material'].includes(S.view);
   $('#bnav').hidden = !showNav || S.pinned; $('#app').classList.toggle('nonav', !showNav);
   const fab = { tempatlist: ['tempatbaru', 'Tempat baru'], material: ['matbaru', 'Material baru'] }[S.view];
@@ -602,23 +605,47 @@ function printHeader(title, sub) {
     '<h1>' + esc(title) + '</h1><p class="psub">' + sub + '</p>';
 }
 function unitNoLabel(kode) { const u = U[kode]; return u && u.u !== '' && u.u != null ? String(u.u) : ''; }
+// Cetak bulanan: tinggi tiap baris diukur dulu (nama panjang bisa 2-3 baris), lalu baris dibagi ke halaman A4 tegak
+// sebanyak yang muat. Tidak ada batas jumlah: semua catatan bulan itu tercetak.
+const PRINT_TINGGI_MM = 273 - 8; // A4 297 mm - margin 2 x 12 mm, sisakan 8 mm cadangan untuk beda browser
+function bagiHalaman(head, thead, rows) {
+  const box = document.createElement('div');
+  box.id = 'pmeasure';
+  box.innerHTML = '<div style="height:100mm"></div><section class="pbulan">' + head + '<table>' + thead + '<tbody>' + rows.join('') + '</tbody></table><p class="pnum">Halaman 1 dari 1</p></section>';
+  document.body.appendChild(box);
+  const mm = box.firstChild.getBoundingClientRect().height / 100;
+  const sec = box.querySelector('section'), tb = box.querySelector('tbody');
+  const tinggiBaris = Array.from(tb.rows).map(r => r.getBoundingClientRect().height);
+  const tetap = sec.getBoundingClientRect().height - tb.getBoundingClientRect().height; // header + kepala tabel + nomor halaman
+  box.remove();
+  const muat = PRINT_TINGGI_MM * mm - tetap, hal = [];
+  let cur = [], h = 0;
+  rows.forEach((r, i) => {
+    if (cur.length && h + tinggiBaris[i] > muat) { hal.push(cur); cur = []; h = 0; }
+    cur.push(r); h += tinggiBaris[i];
+  });
+  hal.push(cur);
+  return hal;
+}
 async function printBulan(bulan) {
   toast('Menyiapkan cetak…');
   let list;
   try { list = (await api('pengambilanBulan', { bulan })).pengambilan || []; }
   catch (e) { toast(e.message || (e.code === 'network' ? 'Tidak ada sinyal.' : 'Gagal memuat data bulan ini.')); return; }
   list = list.slice().sort((a, b) => a.tgl === b.tgl ? byTs(a, b) : (a.tgl < b.tgl ? -1 : 1));
-  const total = list.length, cut = list.slice(0, 24);
-  const rows = cut.map(e => {
+  const rows = list.map(e => {
     const noUnit = unitNoLabel(e.kode);
     const mesinNama = e.mesin.replace(/\s*\(unit\s*\d+\)\s*$/i, ''); // No. Unit sudah ada di kolom Kode, tidak perlu diulang di sini
     return '<tr><td>' + esc(fmtShort(e.tgl)) + '</td><td>' + esc(e.nama) + (e.dept || deptOf(e.nama) ? '<br><small>' + esc(e.dept || deptOf(e.nama)) + '</small>' : '') + '</td><td>' + esc(e.kode) + (noUnit ? '<br><small>Unit ' + esc(noUnit) + '</small>' : '') + '</td><td>' + esc(mesinNama) + '</td><td>' + esc(fmtHM(e.ts)) + '</td><td>' + (e.kembali ? esc(fmtHM(e.kembali)) : '') + '</td><td>' + esc(e.kondisi || '') + '</td></tr>';
-  }).join('');
+  });
   const projek = clean(S.rwPrintProj) || 'Project';
-  $('#printArea').innerHTML = '<style>@page{size:A4 portrait; margin:12mm}</style>' +
-    printHeader('Catatan Pengambilan dan Pengembalian Mesin', esc(projek) + ' · ' + esc(labelBulanId(bulan))) +
-    '<table><thead><tr><th>Tanggal</th><th>Nama / Departemen</th><th>Kode</th><th>Mesin</th><th>Jam Ambil</th><th>Jam Kembali</th><th>Kondisi</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-    (total > 24 ? '<p class="note" style="margin-top:4mm;font-size:9pt">Menampilkan 24 dari ' + total + ' catatan bulan ini. Data lengkap tetap ada di sistem.</p>' : '');
+  const head = printHeader('Catatan Pengambilan dan Pengembalian Mesin', esc(projek) + ' · ' + esc(labelBulanId(bulan)) + ' · ' + rows.length + ' catatan');
+  const thead = '<colgroup><col style="width:12%"><col style="width:23%"><col style="width:11%"><col style="width:24%"><col style="width:8%"><col style="width:9%"><col style="width:13%"></colgroup>' +
+    '<thead><tr><th>Tanggal</th><th>Nama / Departemen</th><th>Kode</th><th>Mesin</th><th>Jam Ambil</th><th>Jam Kembali</th><th>Kondisi</th></tr></thead>';
+  const hal = bagiHalaman(head, thead, rows); // header dan kepala tabel diulang di tiap halaman
+  $('#printArea').innerHTML = '<style>@page{size:A4 portrait; margin:12mm}</style>' + hal.map((r, i) =>
+    '<section class="ppage pbulan">' + head + '<table>' + thead + '<tbody>' + (r.join('') || '<tr><td colspan="7">Tidak ada catatan bulan ini.</td></tr>') + '</tbody></table>' +
+    '<p class="pnum">Halaman ' + (i + 1) + ' dari ' + hal.length + '</p></section>').join('');
   setTimeout(() => window.print(), 50);
 }
 function exportXlsx() {
@@ -674,10 +701,11 @@ function viewLog() { return '<div id="live-log"></div>'; }
 async function loadLogs() {
   S.logs = { list: null, error: false }; renderLive();
   try { S.logs.list = (await api('logList')).log; } catch (e) { S.logs.list = []; S.logs.error = true; }
-  renderLive();
+  renderLive(); if (S.view === 'log') renderChrome(); // tombol Bersihkan hanya muncul kalau ada log
 }
 function liveLog() {
   if (S.logs.list === null) return '<p class="empty">Memuat…</p>';
+  if (S.logBersihTunggu) return '<p class="empty">Log akan dihapus permanen…</p>';
   if (S.logs.error) return '<p class="empty">Log belum bisa dimuat. Cek sinyal.</p>';
   if (!S.logs.list.length) return '<p class="empty">Belum ada perubahan tercatat.</p>';
   return '<section class="card" style="padding:4px 16px">' + S.logs.list.map(r => '<div class="logrow"><b>' + esc(r.a) + '</b>' + (r.k ? ' · <span class="code">' + esc(r.k) + '</span>' : '') + '<br>' + esc(r.d) + '<div class="w">' + esc(r.o || '—') + ' · ' + esc(fmtDT(r.t)) + '</div></div>').join('') + '</section>';
@@ -715,6 +743,31 @@ function callSampah(action, payload, doneText, after) {
   });
 }
 function sampahPulihkan(id) { callSampah('pulihkanSampah', { id }, j => 'Dipulihkan: ' + (j.jumlah || 0) + ' catatan.', () => loadSampah()); }
+// Bersihkan Log Perubahan: sama seperti hapus permanen di Sampah (Yakin? lalu 10 detik URUNGKAN).
+function logBersihMulai() {
+  if (S.sampahUndo) clearSampahUndo(true);
+  const n = S.logs.list ? S.logs.list.length : 0;
+  S.logBersihTunggu = true; renderLive(); renderChrome();
+  S.sampahUndo = { jenis: 'log', label: 'Log perubahan' + (n ? ' (' + (n >= 300 ? 'semua' : n) + ' baris)' : ''), remain: 10 };
+  renderUtoast();
+  S.sampahUndo.tick = setInterval(() => {
+    if (!S.sampahUndo) return;
+    S.sampahUndo.remain--;
+    if (S.sampahUndo.remain <= 0) { clearSampahUndo(true); return; }
+    renderUtoast();
+  }, 1000);
+}
+function logBersihKirim() {
+  const selesai = () => { S.logBersihTunggu = false; if (S.view === 'log') loadLogs(); };
+  if (Busy.edit) { toast('Sedang menyimpan. Mohon tunggu.'); selesai(); return; }
+  ensureMe(async () => {
+    Busy.edit = true; busyBegin(null, true);
+    let ok = false;
+    try { const j = await api('logBersihkan', { oleh: S.me }); ok = true; toast('Log dibersihkan: ' + (j.jumlah || 0) + ' baris dihapus permanen.'); }
+    catch (e) { failed(e); }
+    finally { Busy.edit = false; busyEnd(ok); selesai(); }
+  });
+}
 function sampahHapusMulai(id, label) {
   if (S.sampahUndo) clearSampahUndo(true); // selesaikan dulu penghapusan sebelumnya yang masih menunggu
   if (S.sampah.list) S.sampah.list = S.sampah.list.filter(r => r.id !== id); // sembunyikan selama jendela undo
@@ -740,13 +793,17 @@ function clearSampahUndo(commit) {
   const u = S.sampahUndo; if (!u) return;
   clearInterval(u.tick); S.sampahUndo = null;
   const el = $('#utoast'); if (el) el.hidden = true;
-  if (commit) callSampah('hapusSampahPermanen', { id: u.id }, 'Dihapus permanen.', () => loadSampah());
+  if (commit && u.jenis === 'log') logBersihKirim();
+  else if (commit) callSampah('hapusSampahPermanen', { id: u.id }, 'Dihapus permanen.', () => loadSampah());
 }
 function sampahUndo() {
   if (!S.sampahUndo) return;
-  clearInterval(S.sampahUndo.tick); S.sampahUndo = null;
+  const u = S.sampahUndo;
+  clearInterval(u.tick); S.sampahUndo = null;
   const el = $('#utoast'); if (el) el.hidden = true;
-  toast('Dibatalkan.'); loadSampah();
+  toast('Dibatalkan.');
+  if (u.jenis === 'log') { S.logBersihTunggu = false; if (S.view === 'log') { renderLive(); renderChrome(); } }
+  else loadSampah();
 }
 
 
